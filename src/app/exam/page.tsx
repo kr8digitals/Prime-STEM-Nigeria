@@ -1504,13 +1504,15 @@ export default function OnlineExaminationPortalPage() {
                               {resultSlip.exam.title}
                             </h3>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => window.print()}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100"
-                          >
-                            <Printer className="h-3.5 w-3.5" /> Print
-                          </button>
+                          {resultSlip.attempt.resultReleased && (
+                            <button
+                              type="button"
+                              onClick={() => window.print()}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                            >
+                              <Printer className="h-3.5 w-3.5" /> Print
+                            </button>
+                          )}
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 text-xs">
