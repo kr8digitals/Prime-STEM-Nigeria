@@ -1587,7 +1587,9 @@ export default function OnlineExaminationPortalPage() {
     attempt.status === "auto_submitted_timeout"
   ) {
     const isViolation = attempt.status === "auto_submitted_violation";
-    const resultVisible = exam.resultsPublished || attempt.resultReleased;
+    const resultVisible = Boolean(
+      exam.resultsPublished && attempt.resultReleased && attempt.score !== null
+    );
 
     return (
       <div className="min-h-screen bg-[#0B132B] px-5 py-12 text-white">
