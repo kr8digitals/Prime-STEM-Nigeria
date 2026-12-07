@@ -33,6 +33,14 @@ export async function POST(request: Request) {
       );
     }
 
+    const subject = String(body.subject || "").trim();
+    if (subject.length > 80) {
+      return NextResponse.json(
+        { error: "Subject must be 80 characters or fewer." },
+        { status: 400 }
+      );
+    }
+
     const question = await upsertQuestion({
       id: body.id || undefined,
       examId: String(body.examId),
@@ -43,6 +51,7 @@ export async function POST(request: Request) {
       optionD: String(body.optionD).trim(),
       correctOption: correctOption as "A" | "B" | "C" | "D",
       points: Number(body.points || 1),
+      subject,
       explanation: String(body.explanation || "").trim(),
     });
 

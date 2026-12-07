@@ -56,6 +56,30 @@ const RAW_QUESTIONS: Array<[string, string, string, string, string, "A" | "B" | 
   ["Which backup strategy best protects against loss of a laptop?", "Keep only one local copy", "Store an additional secure copy off the device", "Rename files daily", "Disable automatic saving", "B"],
 ];
 
+// The published JSS paper is grouped in the source bank as Mathematics (1–20),
+// Basic Science (21–35), and Computing & Digital Literacy (36–50).
+function getJss13SubjectForQuestionNumber(questionNumber: number): string | null {
+  if (questionNumber >= 1 && questionNumber <= 20) return "Mathematics";
+  if (questionNumber >= 21 && questionNumber <= 35) return "Basic Science";
+  if (questionNumber >= 36 && questionNumber <= 50) {
+    return "Computing & Digital Literacy";
+  }
+  return null;
+}
+
+/** Tags the imported 50-question JSS result paper using its stable seed IDs. */
+export function getJss13QuestionSubject(
+  questionId: string,
+  examId: string
+): string | null {
+  if (examId !== SKC_UPPER_ID) return null;
+  const match = questionId.match(
+    /^22222222-2222-4222-8222-(\d{12})$/
+  );
+  if (!match) return null;
+  return getJss13SubjectForQuestionNumber(Number(match[1]));
+}
+
 export function getJss13SeedQuestions(): ExamQuestionRecord[] {
   return RAW_QUESTIONS.map(([prompt, optionA, optionB, optionC, optionD, correctOption], idx) => ({
     id: `22222222-2222-4222-8222-${String(idx + 1).padStart(12, "0")}`,
@@ -67,6 +91,7 @@ export function getJss13SeedQuestions(): ExamQuestionRecord[] {
     optionD,
     correctOption,
     points: 2,
+    subject: getJss13SubjectForQuestionNumber(idx + 1),
     explanation: "",
     createdAt: NOW,
     updatedAt: NOW,

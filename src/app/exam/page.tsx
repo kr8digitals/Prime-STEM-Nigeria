@@ -50,7 +50,10 @@ import {
   removeQueuedOfflineChunk,
 } from "@/lib/exam-indexeddb";
 import OfficialResultSlip from "@/components/exam/result-slip";
-import type { ResultQuestion } from "@/components/exam/result-slip";
+import type {
+  ResultQuestion,
+  ResultStanding,
+} from "@/components/exam/result-slip";
 
 type StreamPermStatus = "pending" | "granted" | "denied" | "unsupported";
 
@@ -189,6 +192,7 @@ export default function OnlineExaminationPortalPage() {
   const [releasedAnswerBreakdown, setReleasedAnswerBreakdown] = useState<
     ResultQuestion[]
   >([]);
+  const [resultStanding, setResultStanding] = useState<ResultStanding | null>(null);
 
   // Active Session State
   const [candidate, setCandidate] = useState<CandidateInfo | null>(null);
@@ -358,6 +362,7 @@ export default function OnlineExaminationPortalPage() {
     setReleasedAnswerBreakdown(
       data.result?.questionBreakdown || []
     );
+    setResultStanding(data.resultStanding || null);
 
     // Merge server answers with any newer IndexedDB offline-cached answers
     const serverAnswers: Record<string, "A" | "B" | "C" | "D" | null> = {};
@@ -784,6 +789,7 @@ export default function OnlineExaminationPortalPage() {
           setAttempt(json.attempt);
           setIsReturningCompletedAttempt(false);
           setReleasedAnswerBreakdown(json.result?.questionBreakdown || []);
+          setResultStanding(json.resultStanding || null);
           if (json.exam) {
             setExam((prev) => (prev ? { ...prev, ...json.exam } : prev));
           }
@@ -1247,6 +1253,7 @@ export default function OnlineExaminationPortalPage() {
     setAnswers({});
     setIsReturningCompletedAttempt(false);
     setReleasedAnswerBreakdown([]);
+    setResultStanding(null);
   };
 
   const answeredCount = useMemo(
@@ -1467,8 +1474,7 @@ export default function OnlineExaminationPortalPage() {
       (exam.resultsPublished || attempt.resultReleased) &&
         attempt.score !== null &&
         attempt.maxScore !== null &&
-        attempt.percentage !== null &&
-        releasedAnswerBreakdown.length > 0
+        attempt.percentage !== null
     );
 
     if (resultVisible) {
@@ -1491,12 +1497,14 @@ export default function OnlineExaminationPortalPage() {
               attempt={{
                 id: attempt.id,
                 status: attempt.status,
+                startedAt: attempt.startedAt,
                 submittedAt: attempt.submittedAt,
                 score: attempt.score,
                 maxScore: attempt.maxScore,
                 percentage: attempt.percentage,
               }}
               questionBreakdown={releasedAnswerBreakdown}
+              standing={resultStanding}
             />
             <div className="result-no-print flex flex-wrap justify-center gap-3 pb-3">
               <button

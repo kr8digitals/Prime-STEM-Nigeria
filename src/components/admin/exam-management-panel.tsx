@@ -420,6 +420,7 @@ export default function ExamManagementPanel({ showToast }: AdminExamPanelProps) 
       optionD: fd.get("optionD"),
       correctOption: fd.get("correctOption"),
       points: Number(fd.get("points") || 1),
+      subject: fd.get("subject") || "",
       explanation: fd.get("explanation") || "",
     };
 
@@ -1091,6 +1092,7 @@ export default function ExamManagementPanel({ showToast }: AdminExamPanelProps) 
                   optionD: "",
                   correctOption: "A",
                   points: 2,
+                  subject: "",
                   explanation: "",
                 })
               }
@@ -1102,8 +1104,8 @@ export default function ExamManagementPanel({ showToast }: AdminExamPanelProps) 
 
           <section className="space-y-4 rounded-2xl border border-cyan-400/20 bg-white/5 p-5" aria-label="Bulk import questions">
             <div><h3 className="font-extrabold text-white">Bulk import from a spreadsheet</h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">Download the template, enter one question per row in Excel or Google Sheets, and save as CSV UTF-8. Answer can be blank and entered later. Review the preview before importing. Questions are shuffled by ID; options stay in A–D order.</p></div>
-            <a className="inline-flex text-sm font-bold text-cyan-300 underline" download="prime-stem-questions-template.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent('question,option_a,option_b,option_c,option_d,answer,points\n"What is 2 + 2?",2,3,4,5,C,2\n')}>Download CSV template</a>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">Download the template, enter one question per row in Excel or Google Sheets, and save as CSV UTF-8. Answer can be blank and entered later. Add an optional subject column to enable subject-by-subject result analysis. Review the preview before importing. Questions are shuffled by ID; options stay in A–D order.</p></div>
+            <a className="inline-flex text-sm font-bold text-cyan-300 underline" download="prime-stem-questions-template.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent('question,option_a,option_b,option_c,option_d,answer,points,subject\n"What is 2 + 2?",2,3,4,5,C,2,Mathematics\n')}>Download CSV template</a>
             <div className="grid gap-3 md:grid-cols-2">
               <label className="text-xs font-bold text-slate-300">Target examination
                 <select value={importExamId} onChange={e => { setImportExamId(e.target.value); setImportPreview(null); setAnswerCsv(""); setAnswerCount(null); }} className="mt-1 w-full rounded-xl border border-white/15 bg-[#0B132B] p-3 text-white"><option value="">Choose an examination</option>{exams.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}</select>
@@ -1123,7 +1125,7 @@ export default function ExamManagementPanel({ showToast }: AdminExamPanelProps) 
             </div>
             {importError && <p role="alert" className="text-sm font-semibold text-red-300">{importError}</p>}
             {importPreview && <div className="space-y-3"><p className="text-sm font-bold text-cyan-300">{importPreview.length} questions ready • {importPreview.filter(q => !q.correctOption).length} answers to set later</p>
-              <div className="max-h-96 space-y-2 overflow-y-auto">{importPreview.map((q, i) => <div key={i} className="rounded-xl bg-black/30 p-3 text-xs text-slate-200"><p className="font-bold">{i + 1}. {q.prompt}</p><p className="mt-1">A. {q.optionA} · B. {q.optionB} · C. {q.optionC} · D. {q.optionD}</p><p className="mt-1 text-cyan-300">Answer: {q.correctOption || "Not set"} · {q.points} points</p></div>)}</div>
+              <div className="max-h-96 space-y-2 overflow-y-auto">{importPreview.map((q, i) => <div key={i} className="rounded-xl bg-black/30 p-3 text-xs text-slate-200"><p className="font-bold">{i + 1}. {q.prompt}</p><p className="mt-1">A. {q.optionA} · B. {q.optionB} · C. {q.optionC} · D. {q.optionD}</p><p className="mt-1 text-cyan-300">Answer: {q.correctOption || "Not set"} · {q.points} points{q.subject ? ` · ${q.subject}` : ""}</p></div>)}</div>
               <button type="button" disabled={importBusy} onClick={() => handleBulkImport(true)} className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50">Import all {importPreview.length} questions</button>
             </div>}
           </section>
@@ -2539,6 +2541,16 @@ export default function ExamManagementPanel({ showToast }: AdminExamPanelProps) 
                 required
                 rows={3}
                 defaultValue={questionModal.prompt}
+                className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-300 mb-1">Subject (optional)</label>
+              <input
+                name="subject"
+                maxLength={80}
+                defaultValue={questionModal.subject || ""}
+                placeholder="e.g. Mathematics, Basic Science, Computing"
                 className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-white"
               />
             </div>

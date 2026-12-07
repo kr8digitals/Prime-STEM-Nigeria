@@ -63,6 +63,7 @@ export async function POST(request: Request) {
       success: true,
       attempt: result.attempt,
       result: fullPayload?.result ?? null,
+      resultStanding: fullPayload?.resultStanding ?? null,
       exam: {
         id: result.exam.id,
         title: result.exam.title,

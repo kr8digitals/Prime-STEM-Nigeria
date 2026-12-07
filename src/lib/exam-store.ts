@@ -4,6 +4,7 @@ import os from "os";
 import path from "path";
 import { Pool } from "pg";
 import { primary56Paper } from "@/lib/primary-56-paper";
+import { getJss13QuestionSubject } from "@/lib/jss13-seed";
 import {
   generateCandidateAccessCode,
   normalizeExamCode,
@@ -40,6 +41,7 @@ export interface ExamQuestionRecord {
   optionD: string;
   correctOption: AnswerChoice | null; // Server-protected! Never returned to candidates
   points: number;
+  subject?: string | null;
   explanation: string;
   createdAt: string;
   updatedAt: string;
@@ -1636,6 +1638,7 @@ function scoreAttempt(state: ExamSystemState, attempt: ExamAttemptRecord): boole
 interface ReleasedAnswerReviewItem {
   questionNumber: number;
   prompt: string;
+  subject: string | null;
   selectedOption: AnswerChoice | null;
   selectedAnswer: string | null;
   correctOption: AnswerChoice;
@@ -1644,6 +1647,44 @@ interface ReleasedAnswerReviewItem {
   points: number;
   earnedPoints: number;
   isCorrect: boolean;
+}
+
+interface CandidateResultStanding {
+  rank: number;
+  totalCandidates: number;
+}
+
+function buildCandidateResultStanding(
+  state: ExamSystemState,
+  attempt: ExamAttemptRecord
+): CandidateResultStanding | null {
+  if (attempt.score === null || attempt.maxScore === null || attempt.maxScore <= 0) {
+    return null;
+  }
+
+  const completedAttempts = state.attempts.filter(
+    (item) =>
+      item.examId === attempt.examId &&
+      ["submitted", "auto_submitted_violation", "auto_submitted_timeout"].includes(
+        item.status
+      ) &&
+      item.score !== null &&
+      item.maxScore !== null &&
+      item.maxScore > 0
+  );
+  if (!completedAttempts.some((item) => item.id === attempt.id)) return null;
+
+  // Shared scores receive the same rank; the next rank follows competition ranking.
+  const candidatesAhead = completedAttempts.filter(
+    (item) =>
+      (item.score as number) * attempt.maxScore! >
+      attempt.score! * (item.maxScore as number)
+  ).length;
+
+  return {
+    rank: candidatesAhead + 1,
+    totalCandidates: completedAttempts.length,
+  };
 }
 
 function buildReleasedAnswerBreakdown(
@@ -1676,6 +1717,9 @@ function buildReleasedAnswerBreakdown(
     return [{
       questionNumber: index + 1,
       prompt: question.prompt,
+      subject:
+        question.subject?.trim() ||
+        getJss13QuestionSubject(question.id, question.examId),
       selectedOption,
       selectedAnswer: selectedOption ? optionText[selectedOption] : null,
       correctOption: question.correctOption,
@@ -1947,6 +1991,7 @@ export async function getSessionPayloadForAttempt(attemptId: string): Promise<{
   questions: SafeCandidateQuestion[];
   answers: Record<string, AnswerChoice | null>;
   result: { questionBreakdown: ReleasedAnswerReviewItem[] } | null;
+  resultStanding: CandidateResultStanding | null;
 } | null> {
   return withExamTransaction((state) => {
     const attempt = state.attempts.find((a) => a.id === attemptId);
@@ -1996,6 +2041,9 @@ export async function getSessionPayloadForAttempt(attemptId: string): Promise<{
       answers: answersMap,
       result: resultVisible
         ? { questionBreakdown: buildReleasedAnswerBreakdown(state, attempt) }
+        : null,
+      resultStanding: resultVisible
+        ? buildCandidateResultStanding(state, attempt)
         : null,
     };
   });
@@ -2439,12 +2487,14 @@ export async function lookupCandidateResultByCode(input: {
       attempt: {
         id: string;
         status: string;
+        startedAt: string | null;
         submittedAt: string | null;
         score: number | null;
         maxScore: number | null;
         percentage: number | null;
       } | null;
       result: { questionBreakdown: ReleasedAnswerReviewItem[] } | null;
+      resultStanding: CandidateResultStanding | null;
       resultStatus: "not_submitted" | "pending_release" | "released";
       resultMessage: string;
       resultVisible: boolean;
@@ -2515,6 +2565,7 @@ export async function lookupCandidateResultByCode(input: {
         ? {
             id: attempt.id,
             status: attempt.status,
+            startedAt: attempt.startedAt,
             submittedAt: attempt.submittedAt,
             score: resultVisible ? attempt.score : null,
             maxScore: resultVisible ? attempt.maxScore : null,
@@ -2523,6 +2574,9 @@ export async function lookupCandidateResultByCode(input: {
         : null,
       result: resultVisible && attempt
         ? { questionBreakdown: buildReleasedAnswerBreakdown(state, attempt) }
+        : null,
+      resultStanding: resultVisible && attempt
+        ? buildCandidateResultStanding(state, attempt)
         : null,
       resultStatus,
       resultMessage,
@@ -2859,6 +2913,7 @@ export async function upsertQuestion(input: {
   optionD: string;
   correctOption: AnswerChoice;
   points: number;
+  subject?: string;
   explanation: string;
 }): Promise<ExamQuestionRecord> {
   return withExamTransaction((state) => {
@@ -2869,10 +2924,11 @@ export async function upsertQuestion(input: {
       const original = state.questions[idx];
       const hasAttempts = state.attempts.some(a => a.examId === original.examId);
       if (state.examinations.some(e => e.id === original.examId && e.resultsPublished) || state.attempts.some(a => a.examId === original.examId && a.resultReleased)) throw new Error("Unpublish released results before editing the answer key.");
-      if (hasAttempts && (input.examId !== original.examId || input.prompt !== original.prompt || input.optionA !== original.optionA || input.optionB !== original.optionB || input.optionC !== original.optionC || input.optionD !== original.optionD || input.points !== original.points)) throw new Error("Questions and options cannot be changed after attempts begin; only answers can be updated.");
+      if (hasAttempts && (input.examId !== original.examId || input.prompt !== original.prompt || input.optionA !== original.optionA || input.optionB !== original.optionB || input.optionC !== original.optionC || input.optionD !== original.optionD || input.points !== original.points || (input.subject ?? "") !== (original.subject ?? ""))) throw new Error("Questions, subject tags and options cannot be changed after attempts begin; only answers can be updated.");
       const updated: ExamQuestionRecord = {
         ...state.questions[idx],
         ...input,
+        subject: input.subject?.trim() || undefined,
         id: state.questions[idx].id, // Permanent UUID preserved!
         updatedAt: now,
       };
@@ -2893,6 +2949,7 @@ export async function upsertQuestion(input: {
       optionD: input.optionD,
       correctOption: input.correctOption,
       points: Math.max(1, Number(input.points) || 1),
+      subject: input.subject?.trim() || undefined,
       explanation: input.explanation || "",
       createdAt: now,
       updatedAt: now,
