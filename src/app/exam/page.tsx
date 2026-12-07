@@ -416,6 +416,7 @@ export default function OnlineExaminationPortalPage() {
   // Start segmented 10-second MediaRecorders + Self-Hosted AI Proctor
   const activateContinuousProctoringPipelines = useCallback(
     (activeAttemptId: string) => {
+      if (!exam?.proctoringRequired) return;
       // Clear any previous recorders cleanly
       for (const r of recordersRef.current) {
         try {
@@ -709,7 +710,6 @@ export default function OnlineExaminationPortalPage() {
       if (submittingRef.current) return;
       submittingRef.current = true;
       setSubmittingExam(true);
-      setConfirmSubmitModalOpen(false);
 
       // Flush final MediaRecorder chunks before stopping
       for (const rec of recordersRef.current) {
@@ -733,6 +733,7 @@ export default function OnlineExaminationPortalPage() {
         });
         const json = await res.json();
         if (res.ok && json.attempt) {
+          setConfirmSubmitModalOpen(false);
           stopAllMediaAndAi();
           setAttempt(json.attempt);
           if (json.exam) {
@@ -740,10 +741,14 @@ export default function OnlineExaminationPortalPage() {
           }
         } else {
           submittingRef.current = false;
+          setConfirmSubmitModalOpen(false);
+          setSyncWarning(json.error || "Submission failed. Please check your connection and try again.");
         }
       } catch {
         // Offline at timeout/submit — retry automatically once online
         submittingRef.current = false;
+        setConfirmSubmitModalOpen(false);
+        setSyncWarning("Network error while submitting. Please check your connection and click Submit again.");
       } finally {
         setSubmittingExam(false);
       }
@@ -1088,26 +1093,28 @@ export default function OnlineExaminationPortalPage() {
     if (!attempt || !exam) return;
     setSetupError("");
 
-    if (
-      screenStatus === "pending" ||
-      webcamStatus === "pending" ||
-      audioStatus === "pending"
-    ) {
-      setSetupError(
-        "Please complete all three proctoring permission checks (Screen, Webcam, and Microphone) before starting."
-      );
-      return;
-    }
+    if (exam.proctoringRequired) {
+      if (
+        screenStatus === "pending" ||
+        webcamStatus === "pending" ||
+        audioStatus === "pending"
+      ) {
+        setSetupError(
+          "Please complete all three proctoring permission checks (Screen, Webcam, and Microphone) before starting."
+        );
+        return;
+      }
 
-    if (
-      screenStatus === "denied" ||
-      webcamStatus === "denied" ||
-      audioStatus === "denied"
-    ) {
-      setSetupError(
-        "Examination start blocked: You denied one or more required device permissions supported by your browser. Click the permission buttons above and grant access."
-      );
-      return;
+      if (
+        screenStatus === "denied" ||
+        webcamStatus === "denied" ||
+        audioStatus === "denied"
+      ) {
+        setSetupError(
+          "Examination start blocked: You denied one or more required device permissions supported by your browser. Click the permission buttons above and grant access."
+        );
+        return;
+      }
     }
 
     if (!consentConfirmed) {
@@ -1123,9 +1130,9 @@ export default function OnlineExaminationPortalPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          screenStatus,
-          webcamStatus,
-          audioStatus,
+          screenStatus: exam.proctoringRequired ? screenStatus : "unsupported",
+          webcamStatus: exam.proctoringRequired ? webcamStatus : "unsupported",
+          audioStatus: exam.proctoringRequired ? audioStatus : "unsupported",
           consentConfirmed,
         }),
       });
@@ -1497,13 +1504,15 @@ export default function OnlineExaminationPortalPage() {
                               {resultSlip.exam.title}
                             </h3>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => window.print()}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100"
-                          >
-                            <Printer className="h-3.5 w-3.5" /> Print
-                          </button>
+                          {resultSlip.attempt.resultReleased && (
+                            <button
+                              type="button"
+                              onClick={() => window.print()}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                            >
+                              <Printer className="h-3.5 w-3.5" /> Print
+                            </button>
+                          )}
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 text-xs">
@@ -2392,26 +2401,53 @@ export default function OnlineExaminationPortalPage() {
       {/* CONFIRM MANUAL SUBMISSION MODAL */}
       {confirmSubmitModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs">
-          <div className="max-w-md rounded-3xl bg-white p-7 text-slate-900 shadow-2xl space-y-4">
-            <h3 className="text-lg font-black text-[#172554]">
-              Confirm Final Examination Submission
-            </h3>
-            <p className="text-xs leading-relaxed text-slate-600">
-              You have answered <strong>{answeredCount}</strong> out of{" "}
-              <strong>{questions.length}</strong> questions. Once submitted, you cannot reopen or alter your responses.
-            </p>
+          <div className="max-h-[90vh] w-full max-w-2xl flex flex-col rounded-3xl bg-white p-6 sm:p-7 text-slate-900 shadow-2xl space-y-4">
+            <div>
+              <h3 className="text-lg font-black text-[#172554]">
+                Review Your Answers Before Submission
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                You have answered <strong>{answeredCount}</strong> out of{" "}
+                <strong>{questions.length}</strong> questions. Review your selected options below before submitting.
+              </p>
+            </div>
             {answeredCount < questions.length && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-bold text-amber-900">
                 Heads up: {questions.length - answeredCount} question(s) are still unanswered!
               </div>
             )}
+            <div className="max-h-64 overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50 p-3">
+              <div className="grid grid-cols-5 sm:grid-cols-10 gap-2">
+                {questions.map((q, idx) => {
+                  const chosen = answers[q.id];
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => {
+                        setCurrentIdx(idx);
+                        setConfirmSubmitModalOpen(false);
+                      }}
+                      className={`flex flex-col items-center justify-center rounded-xl border p-2 text-center transition ${
+                        chosen
+                          ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                          : "border-amber-300 bg-amber-50 text-amber-900"
+                      }`}
+                    >
+                      <span className="text-[10px] font-bold text-slate-500">Q{idx + 1}</span>
+                      <span className="text-xs font-black">{chosen || "—"}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setConfirmSubmitModalOpen(false)}
                 className="rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
               >
-                Keep Reviewing
+                Go Back to Exam
               </button>
               <button
                 type="button"
@@ -2425,7 +2461,7 @@ export default function OnlineExaminationPortalPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-500 disabled:opacity-60"
               >
                 {submittingExam && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Submit Final Answers
+                Submit Examination
               </button>
             </div>
           </div>
