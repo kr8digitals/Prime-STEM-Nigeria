@@ -1504,7 +1504,7 @@ export default function OnlineExaminationPortalPage() {
                               {resultSlip.exam.title}
                             </h3>
                           </div>
-                          {resultSlip.attempt.resultReleased && (
+                          {(resultSlip.exam.resultsPublished || resultSlip.attempt.resultReleased) && (
                             <button
                               type="button"
                               onClick={() => window.print()}
