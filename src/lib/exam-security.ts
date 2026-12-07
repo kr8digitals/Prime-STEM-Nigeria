@@ -6,10 +6,6 @@ const EXAM_SECRET =
   process.env.ADMIN_AUTH_SECRET ||
   process.env.ADMIN_SESSION_SECRET;
 
-const CODE_PEPPER =
-  process.env.EXAM_CODE_PEPPER ||
-  EXAM_SECRET;
-
 export const EXAM_SESSION_COOKIE = "prime_exam_session";
 
 // Unambiguous uppercase alphanumeric characters (excludes 0/O, 1/I/L)
@@ -17,15 +13,6 @@ const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export function normalizeExamCode(raw: string): string {
   return raw.trim().toUpperCase().replace(/\s+/g, "");
-}
-
-export function hashExamCode(rawCode: string): string {
-  if (!CODE_PEPPER) throw new Error("EXAM_CODE_PEPPER or EXAM_SESSION_SECRET must be configured");
-  const normalized = normalizeExamCode(rawCode);
-  return crypto
-    .createHmac("sha256", CODE_PEPPER)
-    .update(`exam-code:${normalized}`)
-    .digest("hex");
 }
 
 export function generateCandidateAccessCode(prefix = "PSN"): string {

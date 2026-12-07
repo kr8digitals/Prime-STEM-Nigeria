@@ -49,7 +49,7 @@ The existing SQL is a starting point only; compare each field and constraint aga
 
 ## Provisioning, cutover and acceptance gates
 
-1. Identify hosting project and owner; provision dedicated database, object storage and email accounts. Set `DATABASE_URL`, `EXAM_SESSION_SECRET`, `EXAM_CODE_PEPPER` and other secrets through the host's secret manager, not Git. Restrict network access and verify TLS. Do not rotate the code pepper without a migration strategy because existing access-code hashes depend on it.
+1. Identify hosting project and owner; provision dedicated database, object storage and email accounts. Set `DATABASE_URL`, `EXAM_SESSION_SECRET` and other secrets through the host's secret manager, not Git. Restrict network access and verify TLS. Candidate access codes are stored directly in the private exam state for direct matching, so protect database access and candidate exports accordingly; never return codes in public API responses.
 2. Complete normalized persistence and migrate CMS, registrations, exam data and media metadata. Set up encrypted backup/PITR, alerts, runbooks, disaster recovery, restores and controlled rollback. Confirm all data persists across independent instances and deployments, not `/tmp`.
 3. Add durable media upload and real-time operator monitoring; configure permissions, bandwidth, lifecycle policies, quota alerts and NDPA child/guardian consent and retention review.
 4. Test on real desktop and mobile browsers with real cameras/microphones/screen sharing; include denial, unsupported, tab switching, reload, offline recovery, network loss, segment retries, Drive/object-store outages, replay, range streaming and deletion. Browser proctoring cannot detect every form of cheating, and AI allegations require human review.

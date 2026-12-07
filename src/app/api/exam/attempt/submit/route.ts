@@ -50,20 +50,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }
 
-    if (!result.alreadySubmitted) {
-      const fullPayload = await getSessionPayloadForAttempt(session.attemptId);
-      if (fullPayload) {
-        await sendExamSubmissionReceiptEmail({
-          candidate: fullPayload.candidate,
-          exam: fullPayload.exam,
-          attempt: fullPayload.attempt,
-        });
-      }
+    const fullPayload = await getSessionPayloadForAttempt(session.attemptId);
+    if (!result.alreadySubmitted && fullPayload) {
+      await sendExamSubmissionReceiptEmail({
+        candidate: fullPayload.candidate,
+        exam: fullPayload.exam,
+        attempt: fullPayload.attempt,
+      });
     }
 
     return NextResponse.json({
       success: true,
       attempt: result.attempt,
+      result: fullPayload?.result ?? null,
       exam: {
         id: result.exam.id,
         title: result.exam.title,

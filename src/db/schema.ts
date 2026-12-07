@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -132,7 +133,7 @@ export const examCandidates = pgTable(
     approvalStatus: varchar("approval_status", { length: 32 })
       .notNull()
       .default("pending_approval"),
-    accessCodeHash: text("access_code_hash"),
+    accessCode: text("access_code"),
     accessCodeHint: varchar("access_code_hint", { length: 32 }),
     accessCodeActive: boolean("access_code_active").notNull().default(false),
     codeIssuedAt: timestamp("code_issued_at", { withTimezone: true }),
@@ -144,6 +145,9 @@ export const examCandidates = pgTable(
   (t) => [
     index("idx_exam_candidates_exam_id").on(t.examId),
     index("idx_exam_candidates_schedule_id").on(t.scheduleId),
+    uniqueIndex("uq_exam_candidates_access_code")
+      .on(sql`UPPER(REGEXP_REPLACE(${t.accessCode}, '[[:space:]]+', '', 'g'))`)
+      .where(sql`${t.accessCode} IS NOT NULL`),
   ]
 );
 

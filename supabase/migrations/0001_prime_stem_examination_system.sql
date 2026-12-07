@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS public.exam_candidates (
   parent_consent_at TIMESTAMPTZ,
   approval_status VARCHAR(32) NOT NULL DEFAULT 'pending_approval'
     CHECK (approval_status IN ('pending_approval', 'approved', 'revoked')),
-  access_code_hash TEXT,
+  access_code TEXT,
   access_code_hint VARCHAR(32),
   access_code_active BOOLEAN NOT NULL DEFAULT FALSE,
   code_issued_at TIMESTAMPTZ,
@@ -130,9 +130,9 @@ CREATE TABLE IF NOT EXISTS public.exam_candidates (
 CREATE INDEX IF NOT EXISTS idx_exam_candidates_exam_id ON public.exam_candidates(exam_id);
 CREATE INDEX IF NOT EXISTS idx_exam_candidates_schedule_id ON public.exam_candidates(schedule_id);
 CREATE INDEX IF NOT EXISTS idx_exam_candidates_email ON public.exam_candidates(LOWER(email));
-CREATE UNIQUE INDEX IF NOT EXISTS uq_exam_candidates_active_code_hash
-  ON public.exam_candidates(access_code_hash)
-  WHERE access_code_hash IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_exam_candidates_access_code
+  ON public.exam_candidates(UPPER(REGEXP_REPLACE(access_code, '[[:space:]]+', '', 'g')))
+  WHERE access_code IS NOT NULL;
 
 -- ----------------------------------------------------------------------------
 -- 4. EXAM ATTEMPTS, SHUFFLED QUESTION ORDER, MARKING & PROCTORING FLAGS
