@@ -60,6 +60,8 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+const EMPTY_ADMIN_LIST: any[] = [];
+
 export default function ExamManagementPanel({ showToast }: AdminExamPanelProps) {
   const { content } = useContent();
 
@@ -172,16 +174,54 @@ export default function ExamManagementPanel({ showToast }: AdminExamPanelProps) 
   }, []);
 
   useEffect(() => {
-    fetchSnapshot();
-  }, [fetchSnapshot]);
+    let cancelled = false;
+    fetch("/api/admin/exams", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || cancelled) return;
+        setSnapshot(data);
+        if (data.integrationSettings) {
+          setIntForm({
+            resendApiKey: "",
+            resendFromEmail: data.integrationSettings.resendFromEmail || "",
+            resendReplyTo: data.integrationSettings.resendReplyTo || "",
+            adminNotificationEmail:
+              data.integrationSettings.adminNotificationEmail || "",
+            storagePreferredProvider:
+              data.integrationSettings.storagePreferredProvider ||
+              "google_drive",
+            googleDriveFolderId:
+              data.integrationSettings.googleDriveFolderId || "",
+            googleDriveClientId:
+              data.integrationSettings.googleDriveClientId || "",
+            googleDriveClientSecret: "",
+            googleDriveRefreshToken: "",
+            googleServiceAccountEmail:
+              data.integrationSettings.googleServiceAccountEmail || "",
+            googleServiceAccountPrivateKey: "",
+            recordingRetentionDays:
+              data.integrationSettings.recordingRetentionDays || 60,
+          });
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) console.error("Failed loading exam snapshot:", err);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const exams = snapshot?.examinations || [];
-  const questions = snapshot?.questions || [];
-  const schedules = snapshot?.schedules || [];
-  const candidates = snapshot?.candidates || [];
-  const attempts = snapshot?.attempts || [];
-  const emailLogs = snapshot?.emailLogs || [];
-  const subscribers = snapshot?.subscribers || [];
+  const exams = snapshot?.examinations ?? EMPTY_ADMIN_LIST;
+  const questions = snapshot?.questions ?? EMPTY_ADMIN_LIST;
+  const schedules = snapshot?.schedules ?? EMPTY_ADMIN_LIST;
+  const candidates = snapshot?.candidates ?? EMPTY_ADMIN_LIST;
+  const attempts = snapshot?.attempts ?? EMPTY_ADMIN_LIST;
+  const emailLogs = snapshot?.emailLogs ?? EMPTY_ADMIN_LIST;
+  const subscribers = snapshot?.subscribers ?? EMPTY_ADMIN_LIST;
 
   const filteredQuestions = useMemo(() => {
     if (selectedExamFilter === "all") return questions;
@@ -1243,7 +1283,7 @@ export default function ExamManagementPanel({ showToast }: AdminExamPanelProps) 
                         <td className="px-4 py-3.5">
                           <span
                             className={`inline-block rounded-full px-2.5 py-0.5 text-[0.68rem] font-extrabold ${
-                              c.approvalStatus === "approved"
+                              c.approvalStatus === "approved" && c.accessCodeActive
                                 ? "bg-emerald-500/20 text-emerald-300"
                                 : c.approvalStatus === "revoked"
                                 ? "bg-red-500/20 text-red-300"
@@ -1251,7 +1291,9 @@ export default function ExamManagementPanel({ showToast }: AdminExamPanelProps) 
                             }`}
                           >
                             {c.approvalStatus === "approved"
-                              ? "Approved • Code Active"
+                              ? c.accessCodeActive
+                                ? "Approved • Code Active"
+                                : "Approved • Code Reissue Required"
                               : c.approvalStatus === "revoked"
                               ? "Revoked"
                               : "Pending Payment / Admin Approval"}
@@ -2794,15 +2836,24 @@ export default function ExamManagementPanel({ showToast }: AdminExamPanelProps) 
                           <p className="font-bold text-white line-clamp-2">
                             Q{idx + 1}. {qb.prompt}
                           </p>
-                          <p className="mt-1 text-[0.7rem] text-slate-300">
+                          <p className="mt-1 whitespace-normal break-words text-[0.7rem] text-slate-300">
                             Selected:{" "}
-                            <strong>{qb.selectedOption || "Unanswered"}</strong>{" "}
-                            &bull; Correct Key:{" "}
+                            <strong>
+                              {qb.selectedOption ? `Option ${qb.selectedOption}` : "Unanswered"}
+                            </strong>
+                            {qb.selectedAnswer && <> — {qb.selectedAnswer}</>}
+                            {" "}&bull; Correct key:{" "}
                             <strong className="text-emerald-300">
-                              {qb.correctOption}
-                            </strong>{" "}
-                            &bull; Marks: {qb.earnedPoints}/{qb.points}
+                              {qb.correctOption ? `Option ${qb.correctOption}` : "Not verified"}
+                            </strong>
+                            {qb.correctAnswer && <> — {qb.correctAnswer}</>}
+                            {" "}&bull; Marks: {qb.earnedPoints}/{qb.points}
                           </p>
+                          {qb.explanation && (
+                            <p className="mt-2 whitespace-normal break-words text-[0.68rem] leading-relaxed text-slate-400">
+                              <strong>Explanation:</strong> {qb.explanation}
+                            </p>
+                          )}
                         </div>
                       )
                     )}

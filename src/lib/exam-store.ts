@@ -6,7 +6,6 @@ import { Pool } from "pg";
 import { primary56Paper } from "@/lib/primary-56-paper";
 import {
   generateCandidateAccessCode,
-  hashExamCode,
   normalizeExamCode,
   shuffleQuestionIds,
 } from "@/lib/exam-security";
@@ -85,7 +84,8 @@ export interface ExamCandidateRecord {
   parentConsentGiven: boolean;
   parentConsentAt: string | null;
   approvalStatus: "pending_approval" | "approved" | "revoked";
-  accessCodeHash: string | null;
+  // Explicitly stored in plaintext for direct database validation, per administrator requirement.
+  accessCode: string | null;
   accessCodeHint: string;
   accessCodeActive: boolean;
   codeIssuedAt: string | null;
@@ -219,6 +219,7 @@ export interface RawIntegrationSettings {
 interface ExamSystemState {
   questionImportDigests?: Record<string, boolean>;
   primary56PaperImported?: boolean;
+  answerKeyAOverrideExamIds?: string[];
   examinations: ExaminationRecord[];
   questions: ExamQuestionRecord[];
   schedules: ExamScheduleRecord[];
@@ -901,6 +902,192 @@ function installPrimary56Paper(state: ExamSystemState): ExamSystemState {
   return state;
 }
 
+const DEMO_EXAM_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001";
+const DEMO_SCHEDULE_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001";
+const DEMO_CANDIDATES = [
+  {
+    id: "cccccccc-cccc-4ccc-8ccc-cccccccc0001",
+    fullName: "Amina Demo",
+    email: "amina.demo@example.com",
+    accessCode: "PSN-DEMO-ONE-2026",
+    classLevel: "JSS 1",
+    phone: "08000000001",
+  },
+  {
+    id: "cccccccc-cccc-4ccc-8ccc-cccccccc0002",
+    fullName: "Tunde Demo",
+    email: "tunde.demo@example.com",
+    accessCode: "PSN-DEMO-TWO-2026",
+    classLevel: "JSS 2",
+    phone: "08000000002",
+  },
+] as const;
+
+function isDemoExamEnabled(): boolean {
+  const explicitSetting = process.env.EXAM_DEMO_CANDIDATES_ENABLED?.trim().toLowerCase();
+  if (explicitSetting === "true") return true;
+  if (explicitSetting === "false") return false;
+  return process.env.NODE_ENV !== "production" || process.env.VERCEL_ENV === "preview";
+}
+
+// One-time A-key override for the administrator-selected Primary 5–6
+// Preliminary paper only. Other competitions keep their own verified keys.
+const PRIMARY56_A_KEY_MIGRATION_EXAM_ID =
+  "b74ac582-b9f7-44f8-a615-880928a20260";
+
+function applyPrimary56AAnswerKeyMigration(
+  state: ExamSystemState
+): ExamSystemState {
+  const targetExamId = PRIMARY56_A_KEY_MIGRATION_EXAM_ID;
+  if (state.answerKeyAOverrideExamIds?.includes(targetExamId)) return state;
+  if (!state.examinations.some((exam) => exam.id === targetExamId)) return state;
+
+  const targetQuestions = state.questions.filter(
+    (question) => question.examId === targetExamId
+  );
+  if (targetQuestions.length === 0) return state;
+
+  const now = new Date().toISOString();
+  for (const question of targetQuestions) {
+    question.correctOption = "A";
+    question.updatedAt = now;
+  }
+  for (const attempt of state.attempts) {
+    if (
+      attempt.examId === targetExamId &&
+      ["submitted", "auto_submitted_violation", "auto_submitted_timeout"].includes(attempt.status)
+    ) {
+      scoreAttempt(state, attempt);
+    }
+  }
+  state.answerKeyAOverrideExamIds = [
+    ...(state.answerKeyAOverrideExamIds || []),
+    targetExamId,
+  ];
+  return state;
+}
+
+// Isolated preview-only assessment so testing result release never publishes
+// real candidates' scores. Demo access codes are intentionally non-sensitive.
+function installDemoResultTestData(state: ExamSystemState): ExamSystemState {
+  if (!isDemoExamEnabled()) return state;
+
+  const now = new Date().toISOString();
+  const baseExam = state.examinations.find(
+    (exam) => exam.id === "11111111-1111-4111-8111-111111111101"
+  );
+  if (!baseExam) return state;
+
+  if (!state.examinations.some((exam) => exam.id === DEMO_EXAM_ID)) {
+    state.examinations.push({
+      ...baseExam,
+      id: DEMO_EXAM_ID,
+      slug: "prime-stem-result-release-demo",
+      title: "Prime STEM Result Release Test — Demo Only",
+      competitionLabel: "DEMO · Not an Official Competition",
+      category: "Demo Candidates",
+      description:
+        "A private demonstration assessment for testing candidate submission, automatic marking, result release, and printing. This does not publish real candidates' results.",
+      instructions:
+        "Demo only. Choose option A for each question to test the configured demo answer key. Your result will remain private until an administrator releases the demo examination results.",
+      durationMinutes: 20,
+      passMarkPercent: 50,
+      status: "published",
+      resultsPublished: false,
+      proctoringRequired: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  if (!state.questions.some((question) => question.examId === DEMO_EXAM_ID)) {
+    const sourceQuestions = state.questions.filter(
+      (question) => question.examId === baseExam.id
+    );
+    sourceQuestions.forEach((question, index) => {
+      state.questions.push({
+        ...question,
+        id: `dddddddd-dddd-4ddd-8ddd-${String(index + 1).padStart(12, "0")}`,
+        examId: DEMO_EXAM_ID,
+        correctOption: "A",
+        explanation: "Demo answer key: Option A.",
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+  }
+
+  if (!state.schedules.some((schedule) => schedule.id === DEMO_SCHEDULE_ID)) {
+    state.schedules.push({
+      id: DEMO_SCHEDULE_ID,
+      examId: DEMO_EXAM_ID,
+      label: "Demo test window — available any time",
+      startsAt: "2020-01-01T00:00:00.000Z",
+      endsAt: "2099-12-31T23:59:59.000Z",
+      timezone: "Africa/Lagos",
+      capacity: 20,
+      isActive: true,
+      createdAt: now,
+    });
+  }
+
+  const demoExam = state.examinations.find((exam) => exam.id === DEMO_EXAM_ID)!;
+  for (const demo of DEMO_CANDIDATES) {
+    const alreadySeeded = state.candidates.some(
+      (candidate) =>
+        candidate.id === demo.id ||
+        candidate.email.toLowerCase() === demo.email.toLowerCase()
+    );
+    if (alreadySeeded) continue;
+
+    const normalizedDemoCode = normalizeExamCode(demo.accessCode);
+    if (
+      state.candidates.some(
+        (candidate) =>
+          candidate.accessCode &&
+          normalizeExamCode(candidate.accessCode) === normalizedDemoCode
+      )
+    ) {
+      continue;
+    }
+    state.candidates.unshift({
+      id: demo.id,
+      registrationId: null,
+      examId: DEMO_EXAM_ID,
+      scheduleId: DEMO_SCHEDULE_ID,
+      fullName: demo.fullName,
+      email: demo.email,
+      phone: demo.phone,
+      schoolName: "Prime STEM Demo School",
+      category: demoExam.category,
+      classLevel: demo.classLevel,
+      guardianName: "Demo Guardian",
+      guardianPhone: demo.phone,
+      parentConsentGiven: true,
+      parentConsentAt: now,
+      approvalStatus: "approved",
+      accessCode: normalizedDemoCode,
+      accessCodeHint: `${demo.accessCode.slice(0, 4)}••••${demo.accessCode.slice(-3)}`,
+      accessCodeActive: true,
+      codeIssuedAt: now,
+      codeSentAt: now,
+      notes: "[DEMO TEST ACCOUNT] Do not use for official candidate registration.",
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  return state;
+}
+
+function installExamStoreMigrations(state: ExamSystemState): ExamSystemState {
+  installPrimary56Paper(state);
+  applyPrimary56AAnswerKeyMigration(state);
+  migrateLegacyCandidateAccessCodes(state);
+  installDemoResultTestData(state);
+  return state;
+}
+
 // =============================================================
 // DUAL-MODE PERSISTENCE (POSTGRESQL + LOCAL TRANSACTIONAL JSON)
 // =============================================================
@@ -969,7 +1156,7 @@ function readLocalState(): ExamSystemState {
       }
     }
   }
-  const initial = createInitialSeedState();
+  const initial = installExamStoreMigrations(createInitialSeedState());
   writeLocalState(initial);
   return initial;
 }
@@ -992,14 +1179,21 @@ function writeLocalState(state: ExamSystemState): void {
 
 function mergeExamState(remote: Partial<ExamSystemState>): ExamSystemState {
   const seed = createInitialSeedState();
-  return installPrimary56Paper({ ...seed, ...remote, integrationSettings: { ...seed.integrationSettings, ...(remote.integrationSettings || {}) } });
+  return installExamStoreMigrations({
+    ...seed,
+    ...remote,
+    integrationSettings: {
+      ...seed.integrationSettings,
+      ...(remote.integrationSettings || {}),
+    },
+  });
 }
 
 async function loadExamState(): Promise<ExamSystemState> {
   const pool = getPgPool();
-  if (!pool) return installPrimary56Paper(readLocalState());
+  if (!pool) return installExamStoreMigrations(readLocalState());
   await ensurePgKvTable(pool);
-  const initial = installPrimary56Paper(createInitialSeedState());
+  const initial = installExamStoreMigrations(createInitialSeedState());
   await pool.query(`INSERT INTO public.site_content_store (key, payload, updated_at) VALUES ($1, $2::jsonb, NOW()) ON CONFLICT (key) DO NOTHING`, ["exam_system_v2", JSON.stringify(initial)]);
   const res = await pool.query("SELECT payload FROM public.site_content_store WHERE key = $1", ["exam_system_v2"]);
   return mergeExamState(res.rows[0].payload);
@@ -1014,7 +1208,7 @@ async function withExamTransaction<T>(fn: (state: ExamSystemState) => Promise<T>
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      const initial = installPrimary56Paper(createInitialSeedState());
+      const initial = installExamStoreMigrations(createInitialSeedState());
       await client.query(`INSERT INTO public.site_content_store (key, payload, updated_at) VALUES ($1, $2::jsonb, NOW()) ON CONFLICT (key) DO NOTHING`, ["exam_system_v2", JSON.stringify(initial)]);
       const res = await client.query("SELECT payload FROM public.site_content_store WHERE key = $1 FOR UPDATE", ["exam_system_v2"]);
       const state = mergeExamState(res.rows[0].payload);
@@ -1029,7 +1223,7 @@ async function withExamTransaction<T>(fn: (state: ExamSystemState) => Promise<T>
   let release!: () => void;
   globalStore.__psnExamMutex = new Promise<void>(resolve => { release = resolve; });
   await prev;
-  try { const state = installPrimary56Paper(readLocalState()); const result = await fn(state); writeLocalState(state); return result; }
+  try { const state = installExamStoreMigrations(readLocalState()); const result = await fn(state); writeLocalState(state); return result; }
   finally { release(); }
 }
 
@@ -1038,13 +1232,99 @@ function buildCodeHint(plainCode: string): string {
   return `${plainCode.slice(0, 4)}••••${plainCode.slice(-3)}`;
 }
 
+const LEGACY_JSS_EXAM_ID = "11111111-1111-4111-8111-111111111101";
+
+function recoverLegacyJssAccessCode(
+  candidate: ExamCandidateRecord
+): string | null {
+  if (candidate.examId !== LEGACY_JSS_EXAM_ID) return null;
+  const match = candidate.email
+    .trim()
+    .toLowerCase()
+    .match(/^skc2026([a-z0-9]+)@dlhsuyo\.primestem\.ng$/);
+  if (!match) return null;
+
+  const recoveredCode = normalizeExamCode(`SKC2026/${match[1]}`);
+  if (candidate.accessCodeHint !== buildCodeHint(recoveredCode)) return null;
+  return recoveredCode;
+}
+
+/**
+ * One-way hashes from the legacy JSON store cannot be reversed. The imported
+ * DLHS JSS account format encodes each original code in its login alias; verify
+ * that against the stored hint before migrating to the direct value. If any
+ * record cannot be verified or codes collide, disable only the affected code
+ * and leave an admin note so the rest of the portal remains available for
+ * controlled reissue.
+ */
+function migrateLegacyCandidateAccessCodes(state: ExamSystemState): void {
+  const codeOwners = new Map<string, ExamCandidateRecord[]>();
+  const now = new Date().toISOString();
+  const addReissueNote = (candidate: ExamCandidateRecord, reason: string) => {
+    const marker = "[Direct-code migration]";
+    const currentNotes =
+      typeof candidate.notes === "string" ? candidate.notes.trim() : "";
+    if (!currentNotes.includes(marker)) {
+      candidate.notes = `${currentNotes}${currentNotes ? "\n" : ""}${marker} ${reason} Reissue a direct access code.`;
+    }
+    candidate.updatedAt = now;
+  };
+
+  for (const candidate of state.candidates) {
+    const legacy = candidate as ExamCandidateRecord & {
+      accessCodeHash?: string | null;
+    };
+    const existingCode =
+      typeof candidate.accessCode === "string"
+        ? normalizeExamCode(candidate.accessCode)
+        : "";
+
+    if (existingCode) {
+      candidate.accessCode = existingCode;
+    } else if (candidate.accessCodeActive) {
+      const recoveredCode = recoverLegacyJssAccessCode(candidate);
+      if (recoveredCode) {
+        candidate.accessCode = recoveredCode;
+      } else {
+        candidate.accessCode = null;
+        candidate.accessCodeActive = false;
+        candidate.accessCodeHint = "";
+        addReissueNote(candidate, "The legacy code could not be verified from the registered email and masked hint.");
+      }
+    } else {
+      candidate.accessCode = null;
+    }
+
+    delete legacy.accessCodeHash;
+
+    if (candidate.accessCode) {
+      const owners = codeOwners.get(candidate.accessCode) || [];
+      owners.push(candidate);
+      codeOwners.set(candidate.accessCode, owners);
+    }
+  }
+
+  for (const [code, owners] of codeOwners) {
+    if (owners.length < 2) continue;
+    for (const candidate of owners) {
+      candidate.accessCode = null;
+      candidate.accessCodeActive = false;
+      candidate.accessCodeHint = "";
+      addReissueNote(candidate, "A duplicate direct code was detected during migration.");
+    }
+    codeOwners.delete(code);
+  }
+}
+
 // =============================================================
 // PUBLIC QUERIES & REGISTRATION
 // =============================================================
 export async function listPublicExamsAndSchedules() {
   const state = await loadExamState();
   const activeExams = state.examinations.filter(
-    (e) => e.status === "published"
+    (e) =>
+      e.status === "published" &&
+      (e.id !== DEMO_EXAM_ID || isDemoExamEnabled())
   );
 
   return {
@@ -1151,7 +1431,7 @@ export async function registerExamCandidate(input: {
       parentConsentGiven: true,
       parentConsentAt: now,
       approvalStatus: "pending_approval",
-      accessCodeHash: null,
+      accessCode: null,
       accessCodeHint: "",
       accessCodeActive: false,
       codeIssuedAt: null,
@@ -1199,7 +1479,6 @@ export async function approveCandidateAndIssueCode(input: {
     if (!schedule) throw new Error("Candidate schedule not found.");
 
     let plainCode: string;
-    let codeHash: string;
 
     if (input.customCode && input.customCode.trim().length > 0) {
       const cleaned = normalizeExamCode(input.customCode);
@@ -1208,14 +1487,16 @@ export async function approveCandidateAndIssueCode(input: {
           "Custom examination code must be between 4 and 40 characters."
         );
       }
-      if (!/^[A-Z0-9_-]+$/.test(cleaned)) {
+      if (!/^[A-Z0-9_/-]+$/.test(cleaned)) {
         throw new Error(
-          "Custom code may only contain uppercase letters, numbers, hyphens (-), and underscores (_)."
+          "Custom code may only contain uppercase letters, numbers, slashes (/), hyphens (-), and underscores (_)."
         );
       }
-      codeHash = hashExamCode(cleaned);
       const duplicate = state.candidates.find(
-        (c) => c.id !== candidate.id && c.accessCodeHash === codeHash
+        (c) =>
+          c.id !== candidate.id &&
+          c.accessCode &&
+          normalizeExamCode(c.accessCode) === cleaned
       );
       if (duplicate) {
         throw new Error(
@@ -1235,19 +1516,21 @@ export async function approveCandidateAndIssueCode(input: {
       let tries = 0;
       do {
         plainCode = generateCandidateAccessCode(prefix);
-        codeHash = hashExamCode(plainCode);
         tries += 1;
         if (tries > 50) throw new Error("Could not generate unique code.");
       } while (
         state.candidates.some(
-          (c) => c.id !== candidate.id && c.accessCodeHash === codeHash
+          (c) =>
+            c.id !== candidate.id &&
+            c.accessCode &&
+            normalizeExamCode(c.accessCode) === plainCode
         )
       );
     }
 
     const now = new Date().toISOString();
     candidate.approvalStatus = "approved";
-    candidate.accessCodeHash = codeHash;
+    candidate.accessCode = plainCode;
     candidate.accessCodeHint = buildCodeHint(plainCode);
     candidate.accessCodeActive = true;
     candidate.codeIssuedAt = now;
@@ -1350,6 +1633,75 @@ function scoreAttempt(state: ExamSystemState, attempt: ExamAttemptRecord): boole
   return true;
 }
 
+interface ReleasedAnswerReviewItem {
+  questionNumber: number;
+  prompt: string;
+  selectedOption: AnswerChoice | null;
+  selectedAnswer: string | null;
+  correctOption: AnswerChoice;
+  correctAnswer: string;
+  explanation: string;
+  points: number;
+  earnedPoints: number;
+  isCorrect: boolean;
+}
+
+function buildReleasedAnswerBreakdown(
+  state: ExamSystemState,
+  attempt: ExamAttemptRecord
+): ReleasedAnswerReviewItem[] {
+  const questions = new Map(
+    state.questions
+      .filter((question) => question.examId === attempt.examId)
+      .map((question) => [question.id, question])
+  );
+  const answers = new Map(
+    state.answers
+      .filter((answer) => answer.attemptId === attempt.id)
+      .map((answer) => [answer.questionId, answer.selectedOption])
+  );
+
+  return attempt.shuffledQuestionIds.flatMap((questionId, index) => {
+    const question = questions.get(questionId);
+    if (!question?.correctOption) return [];
+    const selectedOption = answers.get(questionId) ?? null;
+    const optionText: Record<AnswerChoice, string> = {
+      A: question.optionA,
+      B: question.optionB,
+      C: question.optionC,
+      D: question.optionD,
+    };
+    const points = Math.max(1, Number(question.points) || 1);
+    const isCorrect = selectedOption !== null && selectedOption === question.correctOption;
+    return [{
+      questionNumber: index + 1,
+      prompt: question.prompt,
+      selectedOption,
+      selectedAnswer: selectedOption ? optionText[selectedOption] : null,
+      correctOption: question.correctOption,
+      correctAnswer: optionText[question.correctOption],
+      explanation: question.explanation,
+      points,
+      earnedPoints: isCorrect ? points : 0,
+      isCorrect,
+    }];
+  });
+}
+
+function isCandidateResultVisible(
+  attempt: ExamAttemptRecord | null | undefined,
+  exam: ExaminationRecord
+): boolean {
+  return Boolean(
+    attempt &&
+      ["submitted", "auto_submitted_violation", "auto_submitted_timeout"].includes(attempt.status) &&
+      (exam.resultsPublished || attempt.resultReleased) &&
+      attempt.score !== null &&
+      attempt.maxScore !== null &&
+      attempt.percentage !== null
+  );
+}
+
 function finalizeAttemptMarkingInternal(
   state: ExamSystemState, attempt: ExamAttemptRecord, exam: ExaminationRecord,
   finalStatus: "submitted" | "auto_submitted_violation" | "auto_submitted_timeout", reason: string
@@ -1373,7 +1725,7 @@ function sanitizeAttemptForStudent(
   attempt: ExamAttemptRecord,
   exam: ExaminationRecord
 ): ExamAttemptRecord {
-  const showScore = exam.resultsPublished || attempt.resultReleased;
+  const showScore = isCandidateResultVisible(attempt, exam);
   return {
     ...attempt,
     score: showScore ? attempt.score : null,
@@ -1399,18 +1751,18 @@ export async function validateCandidateAccessAndCreateAttempt(input: {
 > {
   const cleanEmail = input.email.trim().toLowerCase();
   const cleanCode = normalizeExamCode(input.accessCode);
-  const codeHash = hashExamCode(cleanCode);
 
   return withExamTransaction((state) => {
     // Check if candidate exists by email but is still pending approval
     const emailCandidates = state.candidates.filter(
       (c) => c.email.toLowerCase() === cleanEmail
     );
-    const matchedByHash = state.candidates.find(
-      (c) => c.accessCodeHash === codeHash
+    const matchedByCode = state.candidates.find(
+      (c) =>
+        c.accessCode && normalizeExamCode(c.accessCode) === cleanCode
     );
 
-    if (!matchedByHash) {
+    if (!matchedByCode) {
       if (
         emailCandidates.some((c) => c.approvalStatus === "pending_approval")
       ) {
@@ -1429,7 +1781,7 @@ export async function validateCandidateAccessAndCreateAttempt(input: {
       };
     }
 
-    if (matchedByHash.email.toLowerCase() !== cleanEmail) {
+    if (matchedByCode.email.toLowerCase() !== cleanEmail) {
       return {
         ok: false,
         code: "EMAIL_MISMATCH",
@@ -1439,24 +1791,35 @@ export async function validateCandidateAccessAndCreateAttempt(input: {
     }
 
     if (
-      matchedByHash.approvalStatus !== "approved" ||
-      !matchedByHash.accessCodeActive
+      DEMO_CANDIDATES.some((demo) => demo.id === matchedByCode.id) &&
+      !isDemoExamEnabled()
+    ) {
+      return {
+        ok: false,
+        code: "EXAM_UNAVAILABLE",
+        error: "Demo examination access is disabled in this environment.",
+      };
+    }
+
+    if (
+      matchedByCode.approvalStatus !== "approved" ||
+      !matchedByCode.accessCodeActive
     ) {
       return {
         ok: false,
         code:
-          matchedByHash.approvalStatus === "pending_approval"
+          matchedByCode.approvalStatus === "pending_approval"
             ? "PENDING_APPROVAL"
             : "REVOKED",
         error:
-          matchedByHash.approvalStatus === "pending_approval"
+          matchedByCode.approvalStatus === "pending_approval"
             ? "Your Examination Access Code is not active yet — awaiting Administrator confirmation."
             : "This Examination Access Code has been deactivated by the Administrator.",
       };
     }
 
     const exam = state.examinations.find(
-      (e) => e.id === matchedByHash.examId && e.status === "published"
+      (e) => e.id === matchedByCode.examId && e.status === "published"
     );
     if (!exam) {
       return {
@@ -1476,7 +1839,7 @@ export async function validateCandidateAccessAndCreateAttempt(input: {
     }
 
     const schedule = state.schedules.find(
-      (s) => s.id === matchedByHash.scheduleId && s.examId === exam.id
+      (s) => s.id === matchedByCode.scheduleId && s.examId === exam.id
     );
     if (!schedule || !schedule.isActive) {
       return {
@@ -1487,7 +1850,7 @@ export async function validateCandidateAccessAndCreateAttempt(input: {
     }
 
     let attempt = state.attempts.find(
-      (a) => a.candidateId === matchedByHash.id
+      (a) => a.candidateId === matchedByCode.id
     );
 
     const nowMs = Date.now();
@@ -1533,7 +1896,7 @@ export async function validateCandidateAccessAndCreateAttempt(input: {
       const shuffledIds = shuffleQuestionIds(examQuestions.map((q) => q.id));
       attempt = {
         id: crypto.randomUUID(),
-        candidateId: matchedByHash.id,
+        candidateId: matchedByCode.id,
         examId: exam.id,
         scheduleId: schedule.id,
         status: "setup",
@@ -1568,7 +1931,7 @@ export async function validateCandidateAccessAndCreateAttempt(input: {
 
     return {
       ok: true,
-      candidate: { ...matchedByHash },
+      candidate: { ...matchedByCode },
       exam: { ...exam },
       schedule: { ...schedule },
       attempt: sanitizeAttemptForStudent(attempt, exam),
@@ -1583,6 +1946,7 @@ export async function getSessionPayloadForAttempt(attemptId: string): Promise<{
   attempt: ExamAttemptRecord;
   questions: SafeCandidateQuestion[];
   answers: Record<string, AnswerChoice | null>;
+  result: { questionBreakdown: ReleasedAnswerReviewItem[] } | null;
 } | null> {
   return withExamTransaction((state) => {
     const attempt = state.attempts.find((a) => a.id === attemptId);
@@ -1621,6 +1985,8 @@ export async function getSessionPayloadForAttempt(attemptId: string): Promise<{
       }
     }
 
+    const resultVisible = isCandidateResultVisible(attempt, exam);
+
     return {
       candidate: { ...candidate },
       exam: { ...exam },
@@ -1628,6 +1994,9 @@ export async function getSessionPayloadForAttempt(attemptId: string): Promise<{
       attempt: sanitizeAttemptForStudent(attempt, exam),
       questions,
       answers: answersMap,
+      result: resultVisible
+        ? { questionBreakdown: buildReleasedAnswerBreakdown(state, attempt) }
+        : null,
     };
   });
 }
@@ -1656,19 +2025,6 @@ export async function startExamAttemptAfterSetup(input: {
     };
   }
 
-  // Phase 4.2: Block immediately if any supported capability was denied
-  if (
-    input.screenStatus === "denied" ||
-    input.webcamStatus === "denied" ||
-    input.audioStatus === "denied"
-  ) {
-    return {
-      ok: false,
-      error:
-        "Examination start blocked: Your device supports all required proctoring streams, so permission denial is not permitted. Please grant Screen, Webcam, and Microphone permissions.",
-    };
-  }
-
   return withExamTransaction((state) => {
     const attempt = state.attempts.find(
       (a) => a.id === input.attemptId && a.candidateId === input.candidateId
@@ -1677,6 +2033,19 @@ export async function startExamAttemptAfterSetup(input: {
 
     const exam = state.examinations.find((e) => e.id === attempt.examId);
     if (!exam) return { ok: false, error: "Examination not found." };
+
+    if (
+      exam.proctoringRequired &&
+      (input.screenStatus === "denied" ||
+        input.webcamStatus === "denied" ||
+        input.audioStatus === "denied")
+    ) {
+      return {
+        ok: false,
+        error:
+          "Examination start blocked: Grant Screen, Webcam, and Microphone permissions to continue.",
+      };
+    }
 
     if (
       ["submitted", "auto_submitted_violation", "auto_submitted_timeout"].includes(
@@ -1690,9 +2059,10 @@ export async function startExamAttemptAfterSetup(input: {
     const nowIso = new Date(nowMs).toISOString();
 
     const isCompat =
-      input.screenStatus === "unsupported" ||
-      input.webcamStatus === "unsupported" ||
-      input.audioStatus === "unsupported";
+      exam.proctoringRequired &&
+      (input.screenStatus === "unsupported" ||
+        input.webcamStatus === "unsupported" ||
+        input.audioStatus === "unsupported");
 
     attempt.screenStatus = input.screenStatus;
     attempt.webcamStatus = input.webcamStatus;
@@ -2063,72 +2433,102 @@ export async function lookupCandidateResultByCode(input: {
       exam: {
         title: string;
         competitionLabel: string;
+        category: string;
         passMarkPercent: number;
       };
       attempt: {
+        id: string;
         status: string;
         submittedAt: string | null;
         score: number | null;
         maxScore: number | null;
         percentage: number | null;
       } | null;
+      result: { questionBreakdown: ReleasedAnswerReviewItem[] } | null;
+      resultStatus: "not_submitted" | "pending_release" | "released";
+      resultMessage: string;
       resultVisible: boolean;
     }
   | { ok: false; error: string }
 > {
-  const state = await loadExamState();
-  const codeHash = hashExamCode(input.accessCode);
   const cleanEmail = input.email.trim().toLowerCase();
+  const cleanCode = normalizeExamCode(input.accessCode);
 
-  const candidate = state.candidates.find((c) => c.accessCodeHash === codeHash);
-  if (!candidate || candidate.email.toLowerCase() !== cleanEmail) {
+  return withExamTransaction((state) => {
+    const candidate = state.candidates.find(
+      (item) => item.accessCode && normalizeExamCode(item.accessCode) === cleanCode
+    );
+    if (
+      !candidate ||
+      candidate.email.toLowerCase() !== cleanEmail ||
+      candidate.approvalStatus !== "approved" ||
+      !candidate.accessCodeActive ||
+      (DEMO_CANDIDATES.some((demo) => demo.id === candidate.id) &&
+        !isDemoExamEnabled())
+    ) {
+      return {
+        ok: false,
+        error:
+          "No matching active candidate record found for that Email and Examination Access Code.",
+      };
+    }
+
+    const exam = state.examinations.find((e) => e.id === candidate.examId);
+    if (!exam) return { ok: false, error: "Examination record not found." };
+
+    const attempt =
+      state.attempts.find(
+        (a) =>
+          a.candidateId === candidate.id &&
+          ["submitted", "auto_submitted_violation", "auto_submitted_timeout"].includes(
+            a.status
+          )
+      ) || null;
+
+    const resultVisible = isCandidateResultVisible(attempt, exam);
+    const resultStatus = !attempt
+      ? "not_submitted"
+      : resultVisible
+        ? "released"
+        : "pending_release";
+    const resultMessage = !attempt
+      ? "No completed examination submission was found for this candidate yet."
+      : resultVisible
+        ? "Your official result has been released and is ready to view and print."
+        : "Your submission is recorded. The result has not been released yet. Please return to the Candidate Portal later.";
+
     return {
-      ok: false,
-      error:
-        "No matching candidate record found for that Email and Examination Access Code.",
+      ok: true,
+      candidate: {
+        fullName: candidate.fullName,
+        email: candidate.email,
+        schoolName: candidate.schoolName,
+        classLevel: candidate.classLevel,
+      },
+      exam: {
+        title: exam.title,
+        competitionLabel: exam.competitionLabel,
+        category: exam.category,
+        passMarkPercent: exam.passMarkPercent,
+      },
+      attempt: attempt
+        ? {
+            id: attempt.id,
+            status: attempt.status,
+            submittedAt: attempt.submittedAt,
+            score: resultVisible ? attempt.score : null,
+            maxScore: resultVisible ? attempt.maxScore : null,
+            percentage: resultVisible ? attempt.percentage : null,
+          }
+        : null,
+      result: resultVisible && attempt
+        ? { questionBreakdown: buildReleasedAnswerBreakdown(state, attempt) }
+        : null,
+      resultStatus,
+      resultMessage,
+      resultVisible,
     };
-  }
-
-  const exam = state.examinations.find((e) => e.id === candidate.examId);
-  if (!exam) return { ok: false, error: "Examination record not found." };
-
-  const attempt =
-    state.attempts.find(
-      (a) =>
-        a.candidateId === candidate.id &&
-        ["submitted", "auto_submitted_violation", "auto_submitted_timeout"].includes(
-          a.status
-        )
-    ) || null;
-
-  const resultVisible = Boolean(
-    attempt && (exam.resultsPublished || attempt.resultReleased)
-  );
-
-  return {
-    ok: true,
-    candidate: {
-      fullName: candidate.fullName,
-      email: candidate.email,
-      schoolName: candidate.schoolName,
-      classLevel: candidate.classLevel,
-    },
-    exam: {
-      title: exam.title,
-      competitionLabel: exam.competitionLabel,
-      passMarkPercent: exam.passMarkPercent,
-    },
-    attempt: attempt
-      ? {
-          status: attempt.status,
-          submittedAt: attempt.submittedAt,
-          score: resultVisible ? attempt.score : null,
-          maxScore: resultVisible ? attempt.maxScore : null,
-          percentage: resultVisible ? attempt.percentage : null,
-        }
-      : null,
-    resultVisible,
-  };
+  });
 }
 
 // =============================================================
@@ -2264,15 +2664,27 @@ export async function getAdminAttemptDetail(attemptId: string) {
       const q = qMap.get(qId);
       if (!q) return null;
       const ans = aMap.get(qId);
-      const selected = ans?.selectedOption || null;
-      const isCorrect = selected === q.correctOption;
+      const selectedOption = ans?.selectedOption ?? null;
+      const optionText: Record<AnswerChoice, string> = {
+        A: q.optionA,
+        B: q.optionB,
+        C: q.optionC,
+        D: q.optionD,
+      };
+      const points = Math.max(1, Number(q.points) || 1);
+      const isCorrect = Boolean(
+        selectedOption && q.correctOption && selectedOption === q.correctOption
+      );
       return {
         questionId: q.id,
         prompt: q.prompt,
-        selectedOption: selected,
+        selectedOption,
+        selectedAnswer: selectedOption ? optionText[selectedOption] : null,
         correctOption: q.correctOption,
-        points: q.points,
-        earnedPoints: isCorrect ? q.points : 0,
+        correctAnswer: q.correctOption ? optionText[q.correctOption] : null,
+        explanation: q.explanation,
+        points,
+        earnedPoints: isCorrect ? points : 0,
         isCorrect,
       };
     })

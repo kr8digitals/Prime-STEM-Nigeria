@@ -1,9 +1,6 @@
-import crypto from "crypto";
-import type { ExamCandidateRecord, ExamQuestionRecord } from "@/lib/exam-store";
-import { hashExamCode, normalizeExamCode } from "@/lib/exam-security";
+import type { ExamQuestionRecord } from "@/lib/exam-store";
 
 const SKC_UPPER_ID = "11111111-1111-4111-8111-111111111101";
-const SKC_SCHEDULE_ID = "33333333-3333-4333-8333-333333330101";
 const NOW = "2026-11-30T08:00:00.000Z";
 
 const RAW_QUESTIONS: Array<[string, string, string, string, string, "A" | "B" | "C" | "D"]> = [
@@ -59,99 +56,6 @@ const RAW_QUESTIONS: Array<[string, string, string, string, string, "A" | "B" | 
   ["Which backup strategy best protects against loss of a laptop?", "Keep only one local copy", "Store an additional secure copy off the device", "Rename files daily", "Disable automatic saving", "B"],
 ];
 
-const RAW_STUDENTS: Array<[string, string, string]> = [
-  ["NWABURUE CHIGOZIE CLETUS", "SKC2026/1023", "JSS3"],
-  ["UMOETTE INEMESIT RAPHAEL", "SKC2026/0876", "JSS2"],
-  ["SAMPSON LIBERTY YAABARI", "SKC2026/0885", "JSS3"],
-  ["SAMPSON REJOICE YAABARI", "SKC2026/0882", "JSS1"],
-  ["SAMPSON PRECIOUS ISHMAEL", "SKC2026/0948", "JSS3"],
-  ["UDOSEN FRUITFUL ANIEKAN", "SKC2026/0939", "JSS3"],
-  ["HOPE RICHARD UKPONG", "SKC2026/0880", "JSS2"],
-  ["UMOREN ABASIFREKE UMOREN", "SKC2026/0913", "JSS3"],
-  ["NYONG HARMONY EMMANUEL", "SKC2026/0929", "JSS3"],
-  ["KALIO DIVINE ABBEY", "SKC2026/0938", "JSS3"],
-  ["MICAH DEBORAH ENOBONG", "SKC2026/0936", "JSS3"],
-  ["WILLIAMS PRINCEAKANUMO CHRISTOPHER", "SKC2026/0945", "JSS3"],
-  ["BENSON MFONISO UDEME", "SKC2026/0896", "JSS3"],
-  ["ACHUMBA CHIZURUM UCHE", "SKC2026/0926", "JSS3"],
-  ["EMMANUEL JOANNA AKANINYENE", "SKC2026/0915", "JSS2"],
-  ["CHARLES GOD'SFAVOUR MBOSOWO", "SKC2026/0919", "JSS2"],
-  ["EKONG ANDINO IBANGA", "SKC2026/0903", "JSS3"],
-  ["UMOH BRYAN IBEREDEM", "SKC2026/0905", "JSS1"],
-  ["OKAFOR CHIMDIEBUBE VICTORY", "SKC2026/0865", "JSS1"],
-  ["ACHUMBA CHIMDINDU UCHE", "SKC2026/0927", "JSS3"],
-  ["DOZIE IKECHUKWU EXCEL", "SKC2026/0867", "JSS1"],
-  ["UDOH NICANOR STEPHEN", "SKC2026/0890", "JSS2"],
-  ["ESSIEN IFREKE ITORO", "SKC2026/0942", "JSS2"],
-  ["JOHNSON VICTORIA SUNDAY", "SKC2026/0935", "JSS3"],
-  ["OKON INIABASI GODWIN", "SKC2026/0878", "JSS1"],
-  ["NYIMEBEIERA-OLAKA AJIMANGWE EDEE", "SKC2026/0873", "JSS3"],
-  ["SAM EMMANUEL EDEMEKONG", "SKC2026/0889", "JSS1"],
-  ["UWEH ZURIEL KINGSLEY", "SKC2026/0893", "JSS1"],
-  ["NSEK GODWIN EKEMINI-ABASI", "SKC2026/0884", "JSS2"],
-  ["IKEDE EVANGEL SOMKENECHUKWU", "SKC2026/0932", "JSS3"],
-  ["OKOH DARA DABERECHI", "SKC2026/0895", "JSS3"],
-  ["COOKEY JIOS SAMUEL", "SKC2026/0910", "JSS3"],
-  ["REUBEN KAMSIYOCHUKWU BENICIA", "SKC2026/0868", "JSS1"],
-  ["BRIGGS TAMUNOTONYE", "SKC2026/AUTO1", "JSS1-3"],
-  ["SILAS GOODNEWS OTO-OBONG", "SKC2026/0907", "JSS2"],
-  ["CHRISTIAN-OGBE OBARIDOMURU", "SKC2026/0920", "JSS2"],
-  ["COOKEY FAVOUR HILDA", "SKC2026/0946", "JSS3"],
-  ["ASANGA EDIOMO-ABASI MFONOBONG", "SKC2026/0861", "JSS1"],
-  ["ISOKISE EKEMINI MFONISO", "SKC2026/0902", "JSS1"],
-  ["ABRAHAM MMOKUTMFONABASI UBOKOBONG", "SKC2026/0906", "JSS1"],
-  ["ESARA EZEKIEL JAMES", "SKC2026/0869", "JSS2"],
-  ["IBOKETTE UNWANA EYENEMEM", "SKC2026/0883", "JSS2"],
-  ["UMOEREN UTENGE-ABASI MITCHEL", "SKC2026/0862", "JSS1"],
-  ["OKOH MIRABEL MUNACHIMSO", "SKC2026/0894", "JSS1"],
-  ["ENYONG ANOINTED PATRICK", "SKC2026/0904", "JSS1"],
-  ["EMEHELU CHIDIOGOR ZITA", "SKC2026/0866", "JSS3"],
-  ["THOMAS DANIELLA GABRIEL", "SKC2026/0872", "JSS1"],
-  ["OLORUNGBEMI MOJISOLAOLUWA EMMANUELLA", "SKC2026/0874", "JSS1"],
-  ["IFEANYICHUKWU PRECIOUS CHUKWUMERIJE", "SKC2026/0875", "JSS2"],
-  ["SAMPSON ABASIOFON ISHMAEL", "SKC2026/0922", "JSS2"],
-  ["OKONKWO UCHECHUKWU DESTINY", "SKC2026/0914", "JSS1"],
-  ["JOHNSON AWAJIOGAK JONATHAN", "SKC2026/0887", "JSS2"],
-  ["DAVID EMMANUEL ANIEBIET", "SKC2026/0892", "JSS2"],
-  ["ESSIEN INIOBONG IFREKE", "SKC2026/0897", "JSS1"],
-  ["CELESTINE GIDEON SINEN", "SKC2026/0934", "JSS1"],
-  ["ASUQUO CALEB MFON-ABASI", "SKC2026/0891", "JSS2"],
-  ["OGAGA JED OIBIOKPA", "SKC2026/0921", "JSS2"],
-  ["ABASIFREKE DANIEL THOMAS", "SKC2026/0947", "JSS2"],
-  ["OKON-MICHAEL ETHAN ETIENO", "SKC2026/0879", "JSS1"],
-  ["SUNDAY ITORO ELEAZAR", "SKC2026/0923", "JSS2"],
-  ["NSUBONG NIEABASI UBONG", "SKC2026/0864", "JSS1"],
-  ["ARCHIBONG PENIEL ANIEKPENO", "SKC2026/0933", "JSS1"],
-  ["OLUJI ALENJU OBARI", "SKC2026/0941", "JSS2"],
-  ["WILLIAM UGHUSWENA JOSHUA", "SKC2026/0870", "JSS2"],
-  ["IFEANYICHUKWU ANOINTED UDOCHUKWU", "SKC2026/0877", "JSS2"],
-  ["EJIOGU IVAN CHIEDOZIEM", "SKC2026/0908", "JSS2"],
-  ["OGUNGBOLA NAOMI ITUNUOLUWA", "SKC2026/0898", "JSS1"],
-  ["LAZARUS UWEM SUCCESS", "SKC2026/0924", "JSS2"],
-  ["FIIWE ETHAN MENE", "SKC2026/0899", "JSS1"],
-  ["ETIM ANDIKAN MOSES", "SKC2026/0881", "JSS1"],
-  ["BEN IMMANUEL UWEM", "SKC2026/0888", "JSS1"],
-  ["WILLIAMS PRECIOUS CHRISTOPHER", "SKC2026/0937", "JSS1"],
-  ["ESHIET EKEMINI WILLIE", "SKC2026/0911", "JSS1"],
-  ["ESHIET EMEDIONG WILLIE", "SKC2026/0912", "JSS1"],
-  ["UWEM RICHARD SAMUEL", "SKC2026/0863", "JSS1"],
-  ["NDON ALEXANDAR OFONMBUK", "SKC2026/0925", "JSS2"],
-  ["ABRAHAM PURITY CLEMENT", "SKC2026/0917", "JSS1"],
-  ["JUMBO EMEDIONG JOSEPH", "SKC2026/0918", "JSS1"],
-  ["ABRAHAM DIVINEVICTORY CLEMENT", "SKC2026/0930", "JSS3"],
-  ["CHARLES SUCCESS MBOSOWO", "SKC2026/0928", "JSS3"],
-  ["CLETUS ELDIVINE NSEOBONG", "SKC2026/0886", "JSS1"],
-  ["PAUL D'GREAT KUFRE", "SKC2026/0901", "JSS3"],
-  ["ARCHIBONG NAOMI ANIEKPENO", "SKC2026/0931", "JSS3"],
-  ["THOMAS IFIOK GABRIEL", "SKC2026/0871", "JSS1"],
-  ["IKEDE FAVOUR CHIZANIM", "SKC2026/0900", "JSS1"],
-  ["OKESOLA MOFIFEMAYO OBEDIAH", "SKC2026/0916", "JSS1"],
-  ["EKPO GRACE DAVID", "SKC2026/0944", "JSS1"],
-  ["OBOT DEBORAH IDONGESIT", "SKC2026/0940", "JSS2"],
-  ["ETOK PEACE CHRISTIAN", "SKC2026/0943", "JSS2"],
-  ["JOHN'OBOH EDUEK NSIKAK", "SKC2026/0909", "JSS3"],
-];
-
 export function getJss13SeedQuestions(): ExamQuestionRecord[] {
   return RAW_QUESTIONS.map(([prompt, optionA, optionB, optionC, optionD, correctOption], idx) => ({
     id: `22222222-2222-4222-8222-${String(idx + 1).padStart(12, "0")}`,
@@ -161,41 +65,10 @@ export function getJss13SeedQuestions(): ExamQuestionRecord[] {
     optionB,
     optionC,
     optionD,
-    correctOption: "A" as const,
+    correctOption,
     points: 2,
     explanation: "",
     createdAt: NOW,
     updatedAt: NOW,
   }));
-}
-
-export function getJss13SeedCandidates(): ExamCandidateRecord[] {
-  return RAW_STUDENTS.map(([fullName, code, classLevel], idx) => {
-    const normalized = normalizeExamCode(code);
-    return {
-      id: `44444444-4444-4444-8444-${String(idx + 1).padStart(12, "0")}`,
-      registrationId: null,
-      examId: SKC_UPPER_ID,
-      scheduleId: SKC_SCHEDULE_ID,
-      fullName,
-      email: `${normalized.toLowerCase().replace(/[^a-z0-9]/g, "")}@dlhsuyo.primestem.ng`,
-      phone: "08138258491",
-      schoolName: "DEEPER LIFE HIGH SCHOOL, UYO",
-      category: "JSS 1–3",
-      classLevel,
-      guardianName: "Deeper Life High School, Uyo",
-      guardianPhone: "08138258491",
-      parentConsentGiven: true,
-      parentConsentAt: NOW,
-      approvalStatus: "approved",
-      accessCodeHash: hashExamCode(normalized),
-      accessCodeHint: `${code.slice(0, 4)}••••${code.slice(-3)}`,
-      accessCodeActive: true,
-      codeIssuedAt: NOW,
-      codeSentAt: null,
-      notes: "Imported from DLHS UYO.xlsx",
-      createdAt: NOW,
-      updatedAt: NOW,
-    };
-  });
 }

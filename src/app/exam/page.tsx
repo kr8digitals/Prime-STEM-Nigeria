@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  Award,
   Bookmark,
   Camera,
   CheckCircle2,
@@ -18,7 +17,6 @@ import {
   Lock,
   Mic,
   Monitor,
-  Printer,
   RefreshCw,
   Send,
   ShieldAlert,
@@ -28,8 +26,16 @@ import {
   WifiOff,
   XCircle,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   AiProctorLiveMetrics,
   startSelfHostedAiProctor,
@@ -43,6 +49,8 @@ import {
   queueOfflineRecordingChunk,
   removeQueuedOfflineChunk,
 } from "@/lib/exam-indexeddb";
+import OfficialResultSlip from "@/components/exam/result-slip";
+import type { ResultQuestion } from "@/components/exam/result-slip";
 
 type StreamPermStatus = "pending" | "granted" | "denied" | "unsupported";
 
@@ -149,11 +157,25 @@ function formatSeconds(totalSec: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
+function subscribeToNetworkStatus(onChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
+
+function getNetworkStatusSnapshot() {
+  return typeof navigator === "undefined" ? true : navigator.onLine;
+}
+
+function getServerNetworkStatusSnapshot() {
+  return true;
+}
+
 export default function OnlineExaminationPortalPage() {
-  // Portal top-level view
-  const [portalTab, setPortalTab] = useState<"take_exam" | "check_result">(
-    "take_exam"
-  );
   const [bootChecking, setBootChecking] = useState(true);
 
   // Access Gate form
@@ -162,11 +184,11 @@ export default function OnlineExaminationPortalPage() {
   const [gateLoading, setGateLoading] = useState(false);
   const [gateError, setGateError] = useState("");
   const [gateErrorCode, setGateErrorCode] = useState("");
-
-  // Result Lookup state
-  const [resultLookupLoading, setResultLookupLoading] = useState(false);
-  const [resultLookupError, setResultLookupError] = useState("");
-  const [resultSlip, setResultSlip] = useState<any | null>(null);
+  const [isReturningCompletedAttempt, setIsReturningCompletedAttempt] =
+    useState(false);
+  const [releasedAnswerBreakdown, setReleasedAnswerBreakdown] = useState<
+    ResultQuestion[]
+  >([]);
 
   // Active Session State
   const [candidate, setCandidate] = useState<CandidateInfo | null>(null);
@@ -185,7 +207,18 @@ export default function OnlineExaminationPortalPage() {
 
   // Server clock offset (`serverNowMs - Date.now()`)
   const serverOffsetMsRef = useRef<number>(0);
-  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const [timerReading, setTimerReading] = useState<{
+    attemptId: string;
+    timerEndsAt: string;
+    seconds: number;
+  } | null>(null);
+  const remainingSeconds =
+    attempt?.status === "in_progress" &&
+    attempt.timerEndsAt &&
+    timerReading?.attemptId === attempt.id &&
+    timerReading.timerEndsAt === attempt.timerEndsAt
+      ? timerReading.seconds
+      : null;
 
   // Hardware & Proctoring Streams
   const [screenStatus, setScreenStatus] = useState<StreamPermStatus>("pending");
@@ -218,7 +251,13 @@ export default function OnlineExaminationPortalPage() {
     lastCheckedAt: null,
   });
   const [recentAiBanner, setRecentAiBanner] = useState<string | null>(null);
-  const [isOnline, setIsOnline] = useState(true);
+  const browserIsOnline = useSyncExternalStore(
+    subscribeToNetworkStatus,
+    getNetworkStatusSnapshot,
+    getServerNetworkStatusSnapshot
+  );
+  const [networkDownOverride, setNetworkDownOverride] = useState(false);
+  const isOnline = browserIsOnline && !networkDownOverride;
   const [unsyncedCount, setUnsyncedCount] = useState(0);
   const [syncBanner, setSyncBanner] = useState<string | null>(null);
   const [streamInterruptedWarning, setStreamInterruptedWarning] = useState<
@@ -305,7 +344,20 @@ export default function OnlineExaminationPortalPage() {
     setExam(data.exam);
     setSchedule(data.schedule);
     setAttempt(data.attempt);
+    setNetworkDownOverride(false);
+    setStreamsReacquiredForResume(
+      data.attempt?.status !== "in_progress" || !data.exam?.proctoringRequired
+    );
     setQuestions(data.questions || []);
+    const isCompletedAttempt = [
+      "submitted",
+      "auto_submitted_violation",
+      "auto_submitted_timeout",
+    ].includes(data.attempt?.status);
+    setIsReturningCompletedAttempt(isCompletedAttempt);
+    setReleasedAnswerBreakdown(
+      data.result?.questionBreakdown || []
+    );
 
     // Merge server answers with any newer IndexedDB offline-cached answers
     const serverAnswers: Record<string, "A" | "B" | "C" | "D" | null> = {};
@@ -575,7 +627,7 @@ export default function OnlineExaminationPortalPage() {
       });
       aiStopRef.current = aiController.stop;
     },
-    [uploadOrQueueChunk]
+    [exam?.proctoringRequired, uploadOrQueueChunk]
   );
 
   // Sync any offline-cached answers & chunks automatically on reconnection
@@ -604,6 +656,7 @@ export default function OnlineExaminationPortalPage() {
               curAttempt.id,
               unsynced.map((u) => u.questionId)
             );
+            setNetworkDownOverride(false);
             setUnsyncedCount(0);
             if (reconnectedNotice) {
               setSyncBanner(
@@ -613,7 +666,7 @@ export default function OnlineExaminationPortalPage() {
             }
           }
         } catch {
-          setIsOnline(false);
+          setNetworkDownOverride(true);
           return;
         }
       } else if (reconnectedNotice) {
@@ -653,13 +706,8 @@ export default function OnlineExaminationPortalPage() {
   // Monitor Online / Offline network events
   useEffect(() => {
     if (typeof window === "undefined") return;
-    setIsOnline(navigator.onLine);
-
-    const onOffline = () => {
-      setIsOnline(false);
-    };
     const onOnline = () => {
-      setIsOnline(true);
+      setNetworkDownOverride(false);
       syncOfflineRecoveryQueue(true);
       if (attemptRef.current?.status === "in_progress") {
         fetch("/api/exam/attempt/event", {
@@ -675,7 +723,6 @@ export default function OnlineExaminationPortalPage() {
       }
     };
 
-    window.addEventListener("offline", onOffline);
     window.addEventListener("online", onOnline);
 
     const periodicSync = setInterval(() => {
@@ -685,7 +732,6 @@ export default function OnlineExaminationPortalPage() {
     }, 8000);
 
     return () => {
-      window.removeEventListener("offline", onOffline);
       window.removeEventListener("online", onOnline);
       clearInterval(periodicSync);
     };
@@ -736,6 +782,8 @@ export default function OnlineExaminationPortalPage() {
           setConfirmSubmitModalOpen(false);
           stopAllMediaAndAi();
           setAttempt(json.attempt);
+          setIsReturningCompletedAttempt(false);
+          setReleasedAnswerBreakdown(json.result?.questionBreakdown || []);
           if (json.exam) {
             setExam((prev) => (prev ? { ...prev, ...json.exam } : prev));
           }
@@ -758,16 +806,18 @@ export default function OnlineExaminationPortalPage() {
 
   // Authoritative Countdown Timer (`timerEndsAt`)
   useEffect(() => {
-    if (attempt?.status !== "in_progress" || !attempt.timerEndsAt) {
-      setRemainingSeconds(null);
-      return;
-    }
+    if (attempt?.status !== "in_progress" || !attempt.timerEndsAt) return;
 
-    const endMs = new Date(attempt.timerEndsAt).getTime();
+    const timerEndsAt = attempt.timerEndsAt;
+    const endMs = new Date(timerEndsAt).getTime();
     const updateClock = () => {
       const calibratedNow = Date.now() + serverOffsetMsRef.current;
       const diffSec = Math.ceil((endMs - calibratedNow) / 1000);
-      setRemainingSeconds(Math.max(0, diffSec));
+      setTimerReading({
+        attemptId: attempt.id,
+        timerEndsAt,
+        seconds: Math.max(0, diffSec),
+      });
       if (diffSec <= 0 && !submittingRef.current) {
         executeFinalSubmission(
           "auto_submitted_timeout",
@@ -779,7 +829,7 @@ export default function OnlineExaminationPortalPage() {
     updateClock();
     const timer = setInterval(updateClock, 1000);
     return () => clearInterval(timer);
-  }, [attempt?.status, attempt?.timerEndsAt, executeFinalSubmission]);
+  }, [attempt?.id, attempt?.status, attempt?.timerEndsAt, executeFinalSubmission]);
 
   // =========================================================================
   // PHASE 5 — PRECISION TWO-STRIKE TAB-SWITCHING ENFORCEMENT (Decision 6)
@@ -1060,34 +1110,6 @@ export default function OnlineExaminationPortalPage() {
     }
   };
 
-  // Result Lookup Submit
-  const handleResultLookupSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setResultLookupError("");
-    setResultSlip(null);
-    setResultLookupLoading(true);
-    try {
-      const res = await fetch("/api/exam/result", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: emailInput.trim(),
-          accessCode: codeInput.trim(),
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setResultLookupError(json.error || "Could not locate examination record.");
-        return;
-      }
-      setResultSlip(json);
-    } catch {
-      setResultLookupError("Network error checking result.");
-    } finally {
-      setResultLookupLoading(false);
-    }
-  };
-
   // Start Examination Attempt (after mandatory 3-stream check & consent)
   const handleStartExamAttempt = async () => {
     if (!attempt || !exam) return;
@@ -1179,7 +1201,7 @@ export default function OnlineExaminationPortalPage() {
     });
 
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setIsOnline(false);
+      setNetworkDownOverride(true);
       const unsynced = await getUnsyncedLocalAnswers(attempt.id);
       setUnsyncedCount(unsynced.length);
       return;
@@ -1200,13 +1222,14 @@ export default function OnlineExaminationPortalPage() {
         }),
       });
       if (res.ok) {
+        setNetworkDownOverride(false);
         await markAnswersSyncedLocally(attempt.id, [questionId]);
       } else {
         const unsynced = await getUnsyncedLocalAnswers(attempt.id);
         setUnsyncedCount(unsynced.length);
       }
     } catch {
-      setIsOnline(false);
+      setNetworkDownOverride(true);
       const unsynced = await getUnsyncedLocalAnswers(attempt.id);
       setUnsyncedCount(unsynced.length);
     }
@@ -1222,6 +1245,8 @@ export default function OnlineExaminationPortalPage() {
     setAttempt(null);
     setQuestions([]);
     setAnswers({});
+    setIsReturningCompletedAttempt(false);
+    setReleasedAnswerBreakdown([]);
   };
 
   const answeredCount = useMemo(
@@ -1258,9 +1283,11 @@ export default function OnlineExaminationPortalPage() {
           <div className="mx-auto flex max-w-6xl items-center justify-between">
             <Link href="/" className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white p-1">
-                <img
+                <Image
                   src="/images/logo-tight.png"
                   alt="Prime STEM Nigeria"
+                  width={40}
+                  height={40}
                   className="h-full w-full object-contain"
                 />
               </div>
@@ -1331,245 +1358,94 @@ export default function OnlineExaminationPortalPage() {
               </div>
             </div>
 
-            {/* Right Login / Result Card */}
+            {/* Candidate Portal Login */}
             <div className="lg:col-span-7">
-              <div className="rounded-3xl border border-white/15 bg-white text-slate-900 p-6 sm:p-8 shadow-2xl">
-                <div className="mb-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-extrabold">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPortalTab("take_exam");
-                      setGateError("");
-                      setResultLookupError("");
-                    }}
-                    className={`rounded-lg py-2.5 transition ${
-                      portalTab === "take_exam"
-                        ? "bg-[#172554] text-white shadow"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    Enter Examination Room
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPortalTab("check_result");
-                      setGateError("");
-                      setResultLookupError("");
-                    }}
-                    className={`rounded-lg py-2.5 transition ${
-                      portalTab === "check_result"
-                        ? "bg-[#172554] text-white shadow"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    Check Official Result
-                  </button>
+              <div className="rounded-3xl border border-white/15 bg-white p-6 text-slate-900 shadow-2xl sm:p-8">
+                <div className="mb-6 border-b border-slate-100 pb-5">
+                  <span className="inline-flex rounded-full bg-blue-50 px-3 py-1 text-[0.65rem] font-black uppercase tracking-[0.16em] text-blue-800">
+                    Secure candidate access
+                  </span>
+                  <h2 className="mt-3 text-2xl font-black text-[#172554]">
+                    Sign in to your examination portal
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                    Enter the registered email and examination access code issued to you. Returning candidates are taken directly to their saved attempt or released result.
+                  </p>
                 </div>
 
-                {portalTab === "take_exam" ? (
-                  <form onSubmit={handleAccessGateSubmit} className="space-y-4">
-                    <div>
-                      <label
-                        htmlFor="exam-email"
-                        className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-[#172554]"
-                      >
-                        Registered Candidate Email *
-                      </label>
-                      <input
-                        id="exam-email"
-                        type="email"
-                        required
-                        value={emailInput}
-                        onChange={(e) => setEmailInput(e.target.value)}
-                        placeholder="candidate@example.com"
-                        className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="exam-code"
-                        className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-[#172554]"
-                      >
-                        Unique Examination Access Code *
-                      </label>
-                      <input
-                        id="exam-code"
-                        type="text"
-                        required
-                        value={codeInput}
-                        onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-                        placeholder="e.g. PSN-XXXX-XXXX"
-                        className="w-full rounded-xl border border-slate-200 px-4 py-3 font-mono text-base font-bold uppercase tracking-wider text-[#172554] focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
-                      />
-                    </div>
-
-                    {gateError && (
-                      <div
-                        className={`rounded-xl border p-4 text-xs font-semibold leading-relaxed ${
-                          gateErrorCode === "PENDING_APPROVAL"
-                            ? "border-amber-200 bg-amber-50 text-amber-900"
-                            : "border-red-200 bg-red-50 text-red-700"
-                        }`}
-                      >
-                        {gateError}
-                      </div>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={gateLoading}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 px-6 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-blue-600/25 transition hover:brightness-110 disabled:opacity-60"
+                <form onSubmit={handleAccessGateSubmit} className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="exam-email"
+                      className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-[#172554]"
                     >
-                      {gateLoading ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <KeyRound className="h-4 w-4" />
-                      )}
-                      {gateLoading
-                        ? "Verifying Access Code & Schedule…"
-                        : "Verify Code & Proceed to Pre-Exam Setup"}
-                    </button>
-                  </form>
-                ) : (
-                  <div className="space-y-5">
-                    <form onSubmit={handleResultLookupSubmit} className="space-y-4">
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <div>
-                          <label
-                            htmlFor="res-email"
-                            className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-[#172554]"
-                          >
-                            Registered Email *
-                          </label>
-                          <input
-                            id="res-email"
-                            type="email"
-                            required
-                            value={emailInput}
-                            onChange={(e) => setEmailInput(e.target.value)}
-                            placeholder="candidate@example.com"
-                            className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="res-code"
-                            className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-[#172554]"
-                          >
-                            Exam Access Code *
-                          </label>
-                          <input
-                            id="res-code"
-                            type="text"
-                            required
-                            value={codeInput}
-                            onChange={(e) =>
-                              setCodeInput(e.target.value.toUpperCase())
-                            }
-                            placeholder="PSN-XXXX-XXXX"
-                            className="w-full rounded-xl border border-slate-200 px-4 py-2.5 font-mono text-sm font-bold uppercase text-[#172554] focus:border-blue-600 focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      {resultLookupError && (
-                        <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-semibold text-red-700">
-                          {resultLookupError}
-                        </div>
-                      )}
-
-                      <button
-                        type="submit"
-                        disabled={resultLookupLoading}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#172554] px-6 py-3 text-sm font-extrabold text-white transition hover:bg-[#1E3A8A] disabled:opacity-60"
-                      >
-                        {resultLookupLoading ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Award className="h-4 w-4 text-amber-300" />
-                        )}
-                        Check Submission &amp; Result Status
-                      </button>
-                    </form>
-
-                    {resultSlip && (
-                      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-3">
-                        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                          <div>
-                            <p className="text-xs font-bold uppercase text-blue-700">
-                              {resultSlip.exam.competitionLabel}
-                            </p>
-                            <h3 className="text-base font-black text-[#172554]">
-                              {resultSlip.exam.title}
-                            </h3>
-                          </div>
-                          {(resultSlip.exam.resultsPublished || resultSlip.attempt.resultReleased) && (
-                            <button
-                              type="button"
-                              onClick={() => window.print()}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100"
-                            >
-                              <Printer className="h-3.5 w-3.5" /> Print
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2 text-xs">
-                          <div>
-                            <span className="text-slate-500 block">Candidate</span>
-                            <strong className="text-slate-900">
-                              {resultSlip.candidate.fullName}
-                            </strong>
-                          </div>
-                          <div>
-                            <span className="text-slate-500 block">School</span>
-                            <strong className="text-slate-900">
-                              {resultSlip.candidate.schoolName}
-                            </strong>
-                          </div>
-                        </div>
-
-                        {!resultSlip.attempt ? (
-                          <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs font-semibold text-amber-900">
-                            No completed attempt recorded yet for this Access Code.
-                          </div>
-                        ) : resultSlip.resultVisible ? (
-                          <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-center">
-                            <span className="text-[0.68rem] font-bold uppercase tracking-wider text-emerald-700">
-                              Verified Official Score
-                            </span>
-                            <p className="text-3xl font-black text-emerald-950 mt-1">
-                              {resultSlip.attempt.score ?? 0} /{" "}
-                              {resultSlip.attempt.maxScore ?? 0}{" "}
-                              <span className="text-lg text-emerald-700">
-                                ({resultSlip.attempt.percentage ?? 0}%)
-                              </span>
-                            </p>
-                            <p className="mt-1 text-xs font-extrabold text-emerald-800">
-                              {(resultSlip.attempt.percentage ?? 0) >=
-                              resultSlip.exam.passMarkPercent
-                                ? "QUALIFIED / PASSED"
-                                : "COMPLETED"}
-                            </p>
-                          </div>
-                        ) : (
-                          <div className="rounded-xl bg-blue-50 border border-blue-200 p-4 text-xs font-semibold text-blue-900">
-                            Your examination submission was received on{" "}
-                            <strong>
-                              {resultSlip.attempt.submittedAt
-                                ? new Date(
-                                    resultSlip.attempt.submittedAt
-                                  ).toLocaleString()
-                                : "record"}
-                            </strong>
-                            . Official scores are currently awaiting release by the Prime STEM Examination Board following proctoring verification.
-                          </div>
-                        )}
-                      </div>
-                    )}
+                      Registered candidate email <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      id="exam-email"
+                      type="email"
+                      required
+                      autoComplete="username"
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      placeholder="candidate@example.com"
+                      className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+                    />
                   </div>
-                )}
+                  <div>
+                    <label
+                      htmlFor="exam-code"
+                      className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-[#172554]"
+                    >
+                      Examination access code <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      id="exam-code"
+                      type="text"
+                      required
+                      autoComplete="one-time-code"
+                      value={codeInput}
+                      onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
+                      placeholder="e.g. PSN-XXXX-XXXX"
+                      className="w-full rounded-xl border border-slate-200 px-4 py-3 font-mono text-base font-bold uppercase tracking-wider text-[#172554] focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-500/10"
+                    />
+                  </div>
+
+                  {gateError && (
+                    <div
+                      role="alert"
+                      className={`rounded-xl border p-4 text-xs font-semibold leading-relaxed ${
+                        gateErrorCode === "PENDING_APPROVAL"
+                          ? "border-amber-200 bg-amber-50 text-amber-900"
+                          : "border-red-200 bg-red-50 text-red-700"
+                      }`}
+                    >
+                      {gateError}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={gateLoading}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 px-6 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-blue-600/25 transition hover:brightness-110 disabled:opacity-60"
+                  >
+                    {gateLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <KeyRound className="h-4 w-4" />
+                    )}
+                    {gateLoading ? "Verifying your access…" : "Continue to candidate portal"}
+                  </button>
+                </form>
+
+                <div className="mt-5 rounded-2xl border border-blue-100 bg-blue-50/80 p-4">
+                  <p className="text-xs font-extrabold text-blue-950">
+                    Already completed your examination?
+                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-blue-900">
+                    Sign in with the same details. Your saved submission status will appear automatically; your official result and print option appear only after the Examination Board releases it.
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -1579,7 +1455,7 @@ export default function OnlineExaminationPortalPage() {
   }
 
   // =========================================================================
-  // RENDER 2: COMPLETED / SUBMITTED / AUTO-SUBMITTED SCREEN
+  // RENDER 2: SUBMISSION STATUS OR RELEASED OFFICIAL RESULT
   // =========================================================================
   if (
     attempt.status === "submitted" ||
@@ -1588,95 +1464,135 @@ export default function OnlineExaminationPortalPage() {
   ) {
     const isViolation = attempt.status === "auto_submitted_violation";
     const resultVisible = Boolean(
-      exam.resultsPublished && attempt.resultReleased && attempt.score !== null
+      (exam.resultsPublished || attempt.resultReleased) &&
+        attempt.score !== null &&
+        attempt.maxScore !== null &&
+        attempt.percentage !== null &&
+        releasedAnswerBreakdown.length > 0
     );
 
-    return (
-      <div className="min-h-screen bg-[#0B132B] px-5 py-12 text-white">
-        <div className="mx-auto max-w-2xl rounded-3xl border border-white/15 bg-white p-7 sm:p-10 text-slate-900 shadow-2xl">
-          <div className="text-center">
-            {isViolation ? (
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-red-100 text-red-600">
-                <ShieldAlert className="h-9 w-9" />
-              </div>
-            ) : (
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                <FileCheck2 className="h-9 w-9" />
-              </div>
-            )}
+    if (resultVisible) {
+      return (
+        <div className="min-h-screen bg-[#0B132B] px-4 py-8 text-white sm:px-6 sm:py-12">
+          <div className="mx-auto max-w-5xl space-y-4">
+            <OfficialResultSlip
+              candidate={{
+                fullName: candidate.fullName,
+                email: candidate.email,
+                schoolName: candidate.schoolName,
+                classLevel: candidate.classLevel,
+              }}
+              exam={{
+                title: exam.title,
+                competitionLabel: exam.competitionLabel,
+                category: exam.category,
+                passMarkPercent: exam.passMarkPercent,
+              }}
+              attempt={{
+                id: attempt.id,
+                status: attempt.status,
+                submittedAt: attempt.submittedAt,
+                score: attempt.score,
+                maxScore: attempt.maxScore,
+                percentage: attempt.percentage,
+              }}
+              questionBreakdown={releasedAnswerBreakdown}
+            />
+            <div className="result-no-print flex flex-wrap justify-center gap-3 pb-3">
+              <button
+                type="button"
+                onClick={handleExitPortalSession}
+                className="rounded-full bg-white px-6 py-3 text-xs font-extrabold text-[#172554] hover:bg-cyan-50"
+              >
+                Finish &amp; Exit Session
+              </button>
+              <Link
+                href="/"
+                onClick={() => {
+                  fetch("/api/exam/access", { method: "DELETE" }).catch(() => {});
+                }}
+                className="rounded-full border border-white/20 px-6 py-3 text-xs font-bold text-white hover:bg-white/10"
+              >
+                Return to Prime STEM Website
+              </Link>
+            </div>
+          </div>
+        </div>
+      );
+    }
 
-            <span
-              className={`mt-4 inline-block rounded-full px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider ${
+    const submittedAt = attempt.submittedAt
+      ? new Date(attempt.submittedAt).toLocaleString("en-NG", {
+          dateStyle: "medium",
+          timeStyle: "short",
+          timeZone: "Africa/Lagos",
+        })
+      : "Recorded";
+
+    return (
+      <div className="min-h-screen bg-[#0B132B] px-4 py-10 text-white sm:px-6 sm:py-14">
+        <div className="mx-auto max-w-2xl rounded-[2rem] border border-white/15 bg-white p-6 text-slate-900 shadow-2xl sm:p-10">
+          <div className="text-center">
+            <div
+              className={`mx-auto flex h-16 w-16 items-center justify-center rounded-2xl ${
                 isViolation
-                  ? "bg-red-100 text-red-700"
-                  : "bg-emerald-100 text-emerald-800"
+                  ? "bg-amber-100 text-amber-700"
+                  : "bg-emerald-100 text-emerald-700"
               }`}
             >
-              {isViolation
-                ? "Auto-Submitted — 2nd Tab-Switch Violation"
-                : attempt.status === "auto_submitted_timeout"
-                ? "Auto-Submitted — Time Completed"
-                : "Examination Submitted Successfully"}
+              <FileCheck2 className="h-8 w-8" />
+            </div>
+            <span className="mt-4 inline-flex rounded-full bg-emerald-50 px-3.5 py-1 text-[0.65rem] font-black uppercase tracking-[0.16em] text-emerald-800">
+              {isReturningCompletedAttempt
+                ? "Submission on file"
+                : isViolation
+                  ? "Attempt automatically submitted"
+                  : attempt.status === "auto_submitted_timeout"
+                    ? "Time complete · submission recorded"
+                    : "Submission received"}
             </span>
-
-            <h1 className="mt-3 text-2xl font-black text-[#172554]">
-              {exam.title}
+            <h1 className="mt-4 text-2xl font-black leading-tight text-[#172554] sm:text-3xl">
+              {isReturningCompletedAttempt
+                ? "Your examination is already recorded."
+                : "Your examination has been recorded."}
             </h1>
-            <p className="mt-1 text-xs font-semibold text-slate-500">
-              {candidate.fullName} &bull; {candidate.schoolName}
+            <p className="mt-2 text-sm font-semibold text-slate-500">
+              {candidate.fullName} · {exam.title}
             </p>
           </div>
 
-          <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-xs space-y-2">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Submitted Timestamp:</span>
-              <strong className="text-slate-900">
-                {attempt.submittedAt
-                  ? new Date(attempt.submittedAt).toLocaleString()
-                  : "Recorded"}
-              </strong>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Tab-Switch Count:</span>
-              <strong
-                className={
-                  attempt.tabSwitchCount > 0 ? "text-red-600" : "text-emerald-700"
-                }
-              >
-                {attempt.tabSwitchCount}
-              </strong>
-            </div>
-            <div className="pt-1 border-t border-slate-200 text-slate-700">
-              <strong>Log Note:</strong> {attempt.submissionReason || "Completed"}
+          <div className="mt-7 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+              <div>
+                <h2 className="text-sm font-black text-amber-950">
+                  Official result not released yet
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-amber-900">
+                  Your answers have been received and securely recorded. The Examination Board has not released your official result yet. Please return to this portal later and sign in with the same details; your result will appear here once it is released.
+                </p>
+              </div>
             </div>
           </div>
 
-          {resultVisible ? (
-            <div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700">
-                Official Marked Score
-              </span>
-              <div className="mt-1 text-4xl font-black text-emerald-950">
-                {attempt.score ?? 0} / {attempt.maxScore ?? 0}
-              </div>
-              <div className="mt-1 text-base font-extrabold text-emerald-800">
-                {attempt.percentage ?? 0}% &bull;{" "}
-                {(attempt.percentage ?? 0) >= exam.passMarkPercent
-                  ? "QUALIFIED / PASSED"
-                  : "COMPLETED"}
-              </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <p className="text-[0.65rem] font-extrabold uppercase tracking-wider text-slate-400">
+                Submission status
+              </p>
+              <p className="mt-1 text-sm font-extrabold text-slate-900">
+                Recorded · no further attempt required
+              </p>
             </div>
-          ) : (
-            <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50 p-5 text-xs leading-relaxed text-blue-950">
-              <strong className="block text-sm font-extrabold mb-1">
-                Responses Saved &amp; Automatically Marked
-              </strong>
-              Your answers have been graded and stored securely on the server. Official scores will become visible on the Result Lookup tab and sent to{" "}
-              <strong>{candidate.email}</strong> once released by the Prime STEM Examination Board after proctoring verification.
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <p className="text-[0.65rem] font-extrabold uppercase tracking-wider text-slate-400">
+                Received on
+              </p>
+              <p className="mt-1 text-sm font-extrabold text-slate-900">{submittedAt} WAT</p>
             </div>
-          )}
+          </div>
 
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <div className="result-no-print mt-7 flex flex-wrap justify-center gap-3">
             <button
               type="button"
               onClick={handleExitPortalSession}
@@ -1718,7 +1634,9 @@ export default function OnlineExaminationPortalPage() {
       webcamStatus !== "pending" &&
       audioStatus !== "pending";
 
-    const canStart = allChecked && !anyDenied && consentConfirmed;
+    const canStart =
+      consentConfirmed &&
+      (!exam.proctoringRequired || (allChecked && !anyDenied));
 
     const badgeFor = (st: StreamPermStatus) => {
       if (st === "granted")
@@ -1752,7 +1670,9 @@ export default function OnlineExaminationPortalPage() {
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/5 px-5 py-4">
             <div>
               <span className="text-[0.68rem] font-extrabold uppercase tracking-wider text-cyan-300">
-                Pre-Examination Proctoring Verification (Timer Not Started)
+                {exam.proctoringRequired
+                  ? "Pre-Examination Proctoring Verification (Timer Not Started)"
+                  : "Pre-Examination Setup (Timer Not Started)"}
               </span>
               <h1 className="text-xl font-black text-white">{exam.title}</h1>
               <p className="text-xs text-slate-300">
@@ -1772,7 +1692,12 @@ export default function OnlineExaminationPortalPage() {
 
           <div className="grid gap-6 lg:grid-cols-12">
             {/* Left: Mandatory 3-Stream Permission Gate */}
-            <div className="lg:col-span-7 rounded-3xl bg-white p-6 sm:p-7 text-slate-900 shadow-xl space-y-5">
+            <div
+              className={`rounded-3xl bg-white p-6 text-slate-900 shadow-xl space-y-5 sm:p-7 ${
+                exam.proctoringRequired ? "lg:col-span-7" : "lg:col-span-12"
+              }`}
+            >
+              <div className={exam.proctoringRequired ? "space-y-5" : "hidden"}>
               <div>
                 <h2 className="text-lg font-black text-[#172554]">
                   Step 1: Grant Mandatory Proctoring Permissions
@@ -1870,11 +1795,19 @@ export default function OnlineExaminationPortalPage() {
                   </p>
                 </div>
               )}
+              </div>
+
+              {!exam.proctoringRequired && (
+                <div className="rounded-2xl border border-cyan-200 bg-cyan-50 p-4 text-sm leading-relaxed text-cyan-950">
+                  <strong className="block font-black">Practice assessment · no recording</strong>
+                  This demo assessment does not require screen, camera, or microphone access. Review the instructions, confirm the consent checkbox, and begin when ready.
+                </div>
+              )}
 
               {/* NDPA Parental / School Consent Confirmation */}
               <div className="pt-2 border-t border-slate-200">
                 <h3 className="text-sm font-black text-[#172554] mb-2">
-                  Step 2: Examination Rules &amp; NDPA Proctoring Consent
+                  Step {exam.proctoringRequired ? "2" : "1"}: Examination Rules &amp; Consent
                 </h3>
                 <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-700 space-y-1.5 mb-3">
                   <p>
@@ -1893,7 +1826,11 @@ export default function OnlineExaminationPortalPage() {
                     className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600"
                   />
                   <span>
-                    <strong>Authorised Consent Confirmation:</strong> I confirm that Parent, Legal Guardian, or Authorised School consent has been granted for continuous non-public proctoring recording and AI malpractice review during this examination, and I agree to abide by all Prime STEM Nigeria rules.
+                    <strong>Authorised Consent Confirmation:</strong> I confirm that Parent, Legal Guardian, or Authorised School consent has been granted for this examination
+                    {exam.proctoringRequired
+                      ? " and for any required non-public proctoring recording and AI malpractice review"
+                      : " as a supervised practice assessment"}
+                    , and I agree to abide by all Prime STEM Nigeria rules.
                   </span>
                 </label>
               </div>
@@ -1916,13 +1853,14 @@ export default function OnlineExaminationPortalPage() {
                   <Lock className="h-5 w-5" />
                 )}
                 {startingExam
-                  ? "Locking Workstation & Loading Shuffled Questions…"
-                  : `Start Proctored Examination (${exam.durationMinutes} Mins)`}
+                  ? "Loading your examination…"
+                  : `${exam.proctoringRequired ? "Start Proctored Examination" : "Start Practice Assessment"} (${exam.durationMinutes} Mins)`}
               </button>
             </div>
 
-            {/* Right: Live Camera Framing Preview */}
-            <div className="lg:col-span-5 space-y-4">
+            {exam.proctoringRequired && (
+              <div className="lg:col-span-5 space-y-4">
+                {/* Right: Live Camera Framing Preview */}
               <div className="rounded-3xl border border-white/15 bg-white/5 p-5">
                 <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
                   <Camera className="h-4 w-4 text-cyan-400" /> Live Webcam Framing Check
@@ -1950,6 +1888,7 @@ export default function OnlineExaminationPortalPage() {
                 </div>
               </div>
             </div>
+            )}
           </div>
         </div>
       </div>
@@ -1960,10 +1899,7 @@ export default function OnlineExaminationPortalPage() {
   // RENDER 4: ACTIVE LOCKED-DOWN EXAMINATION WORKSTATION (`status === "in_progress"`)
   // =========================================================================
   const needsStreamResumeAfterReload =
-    !screenStreamRef.current &&
-    !webcamStreamRef.current &&
-    !audioStreamRef.current &&
-    !streamsReacquiredForResume;
+    exam.proctoringRequired && !streamsReacquiredForResume;
 
   const isLowTime = remainingSeconds !== null && remainingSeconds <= 300;
   const isCriticalTime = remainingSeconds !== null && remainingSeconds <= 60;
@@ -1975,9 +1911,11 @@ export default function OnlineExaminationPortalPage() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white p-1">
-              <img
+              <Image
                 src="/images/logo-tight.png"
                 alt="Prime STEM"
+                width={36}
+                height={36}
                 className="h-full w-full object-contain"
               />
             </div>

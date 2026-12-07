@@ -23,10 +23,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: result.error }, { status: 404 });
     }
 
-    return NextResponse.json({
-      success: true,
-      ...result,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        ...result,
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err: any) {
     return NextResponse.json(
       { error: err?.message || "Result lookup failed." },
