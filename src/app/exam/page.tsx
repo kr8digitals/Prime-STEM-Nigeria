@@ -742,13 +742,13 @@ export default function OnlineExaminationPortalPage() {
         } else {
           submittingRef.current = false;
           setConfirmSubmitModalOpen(false);
-          setSyncWarning(json.error || "Submission failed. Please check your connection and try again.");
+          alert(json.error || "Submission failed. Please check your connection and try again.");
         }
       } catch {
         // Offline at timeout/submit — retry automatically once online
         submittingRef.current = false;
         setConfirmSubmitModalOpen(false);
-        setSyncWarning("Network error while submitting. Please check your connection and click Submit again.");
+        alert("Network error while submitting. Please check your connection and click Submit again.");
       } finally {
         setSubmittingExam(false);
       }
