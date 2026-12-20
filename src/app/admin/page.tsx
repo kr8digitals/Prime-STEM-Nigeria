@@ -821,9 +821,9 @@ export default function AdminPage() {
         {activeTab === "announcements" && (
           <div className="space-y-6 animate-fadeIn">
             <div>
-              <h2 className="text-2xl font-black text-white">Announcement &amp; Fee Control</h2>
+              <h2 className="text-2xl font-black text-white">Announcement Control</h2>
               <p className="text-xs text-slate-400">
-                Configure the top alert ribbon, registration fee, and bank details shown across the site.
+                Configure the results announcement banner (2026 SKC Results Published · Continental Final Feb 12–13, 2027) shown across the site. Fee/bank fields are retained for future programme registrations.
               </p>
             </div>
 

@@ -85,7 +85,7 @@ export default function ServicesPage() {
                   <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#2563EB] text-white text-xs font-bold">1</span>
                   <div>
                     <h4 className="text-sm font-bold text-[#172554]">International Science Teachers Hangout</h4>
-                    <p className="text-xs text-slate-500">Scheduled for October 31, 2026. Connecting science teachers across Africa to share classroom best practices.</p>
+                    <p className="text-xs text-slate-500">Held October 31, 2026. Connecting science teachers across Africa to share classroom best practices — next edition to be announced.</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-4 border border-slate-200/80">

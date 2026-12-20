@@ -6,8 +6,6 @@ import {
   BookOpen,
   Calendar,
   CheckCircle2,
-  Copy,
-  Check,
   ExternalLink,
   Handshake,
   Layers,
@@ -104,20 +102,18 @@ export function StatsSection() {
 }
 
 // -------------------------------------------------------------
-// EXAM ANNOUNCEMENT & BANK DETAILS BANNER
+// RESULTS ANNOUNCEMENT — 2026 SKC RESULTS & CONTINENTAL FINAL
 // -------------------------------------------------------------
 export function EarlyBirdSpotlightSection() {
   const { content } = useContent();
   const offer = content.earlyBirdOffer;
-  const [copied, setCopied] = useState(false);
+  const org = content.organization;
 
   if (!offer?.active) return null;
 
-  const copyBank = () => {
-    navigator.clipboard.writeText(offer.bankDetails?.accountNumber || "1025357212");
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  };
+  const whatsappHref =
+    org?.whatsappHref ||
+    "https://wa.me/2348138258491?text=Hello%20Prime%20STEM%20Nigeria%2C%20my%20result%20is%20missing%20from%20the%202026%20STEM%20Kids%20Championship.%20Please%20assist.";
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-br from-[#0F172A] via-[#1E3A8A] to-[#312E81] py-14 text-white">
@@ -127,22 +123,33 @@ export function EarlyBirdSpotlightSection() {
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-7">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-amber-300 ring-1 ring-amber-400/30">
-                <Sparkles className="h-3.5 w-3.5" /> Official Announcement
+                <Sparkles className="h-3.5 w-3.5" /> Official Announcement — Results Publication
               </span>
               <h2 className="mt-4 text-2xl font-black text-white sm:text-3xl lg:text-4xl leading-tight">
                 {offer.title}
               </h2>
               <p className="mt-4 text-base leading-relaxed text-slate-200">
-                The 5th Edition exams begin tomorrow, Saturday, November 14, 2026. The physical exam holds on November 14 only; online candidates can sit the exam from November 14 to November 28, 2026. Fee: <strong className="text-amber-300 font-extrabold text-lg">{offer.feePerCandidate || "₦4,000"} per candidate</strong>. Open to pupils in Basic 3–6 and Junior Secondary JSS 1–3.
+                Dear Students, Parents, and Teachers — the results of the 2026 STEM Kids Championship have been published for Nigerian Candidates! Candidates and schools whose results are missing should contact the administrative team via <strong className="text-white">WhatsApp only</strong> for assistance and necessary clarification.
+              </p>
+              <p className="mt-3 text-base leading-relaxed text-slate-200">
+                The <strong className="text-cyan-300">Continental Final Round holds February 12–13, 2027</strong>, on Prime STEM Nigeria&apos;s newly built CBT portal with advanced AI proctoring and monitoring. Full instructions on registration, preparation, and participation will be announced later.
               </p>
 
               <div className="mt-6 flex flex-wrap gap-4">
                 <Link
-                  href="/register?program=skc"
+                  href="/news/2026-stem-kids-championship-results-published"
                   className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-600 px-7 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/30 transition hover:-translate-y-0.5 active:scale-95"
                 >
-                  Register Candidates Now <ArrowRight className="h-4 w-4" />
+                  Read Full Announcement <ArrowRight className="h-4 w-4" />
                 </Link>
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-emerald-500"
+                >
+                  WhatsApp Admin — Missing Result
+                </a>
                 {offer.masterGuide?.url && (
                   <a
                     href={offer.masterGuide.url}
@@ -160,38 +167,29 @@ export function EarlyBirdSpotlightSection() {
               <div className="rounded-2xl border border-cyan-400/30 bg-[#0B132B]/80 p-6 shadow-xl backdrop-blur">
                 <div className="flex items-center justify-between border-b border-white/10 pb-4">
                   <span className="text-xs font-bold uppercase tracking-wider text-cyan-300">
-                    Official Payment Details
+                    Continental Final Round
                   </span>
                   <span className="rounded bg-cyan-400/20 px-2 py-0.5 text-[0.7rem] font-bold text-cyan-200">
-                    Direct Bank Transfer
+                    AI-Proctored CBT
                   </span>
                 </div>
                 <div className="mt-4 space-y-3 text-sm">
                   <div>
-                    <span className="text-xs text-slate-400 block">Bank Name</span>
-                    <strong className="text-white text-base">{offer.bankDetails?.bank || "UNITED BANK FOR AFRICA (UBA)"}</strong>
+                    <span className="text-xs text-slate-400 block">Date</span>
+                    <strong className="text-white text-base">February 12–13, 2027</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block">Account Name</span>
-                    <strong className="text-cyan-300 text-base font-extrabold">{offer.bankDetails?.accountName || "PRIME STEM NIGERIA"}</strong>
+                    <span className="text-xs text-slate-400 block">Venue</span>
+                    <strong className="text-cyan-300 text-base font-extrabold">Prime STEM Nigeria CBT Portal (Online)</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block">Account Number</span>
-                    <div className="flex items-center justify-between rounded-xl bg-white/10 px-3.5 py-2 ring-1 ring-white/15 mt-1">
-                      <span className="font-mono text-xl font-black text-amber-300 tracking-wider">
-                        {offer.bankDetails?.accountNumber || "1025357212"}
-                      </span>
-                      <button
-                        onClick={copyBank}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3 py-1 text-xs font-bold text-slate-950 transition hover:bg-cyan-400 active:scale-95"
-                      >
-                        {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                        {copied ? "Copied!" : "Copy"}
-                      </button>
-                    </div>
+                    <span className="text-xs text-slate-400 block">Technology</span>
+                    <p className="text-slate-200 text-sm leading-relaxed">
+                      Advanced Artificial Intelligence (AI) for comprehensive proctoring and monitoring — a secure, transparent, and credible examination process.
+                    </p>
                   </div>
                   <p className="text-[0.7rem] text-slate-400 pt-2 border-t border-white/10">
-                    * After payment, send payment receipt and candidate list to <a href="mailto:primestemnigeria@gmail.com" className="text-cyan-300 underline">primestemnigeria@gmail.com</a>.
+                    * Full instructions on registration, preparation, and participation will be announced later. Congratulations to all successful candidates, participating schools, parents, and teachers!
                   </p>
                 </div>
               </div>
@@ -336,7 +334,7 @@ export function UpcomingSection() {
         <SectionHeading
           eyebrow="2026/2027 Academic Session Calendar"
           title="Major Events & Examinations"
-          description="Official schedule published by Prime STEM Nigeria Management covering the nationwide Award Distribution Tour, Teacher Hangouts, AOCT, ANSC, SCI-SPELL, and STEMx Bootcamp 5.0."
+          description="Official schedule published by Prime STEM Nigeria Management — led by the 2026 STEM Kids Championship Continental Final Round (Feb 12–13, 2027, AI-proctored CBT portal), followed by Teacher Hangouts, ANSC, SCI-SPELL, and STEMx Bootcamp 5.0."
         />
 
         {/* Term Tabs */}
@@ -529,11 +527,11 @@ export function FinalCTA() {
             Ignite Your Students&apos; Potential with Prime STEM Nigeria
           </h2>
           <p className="mx-auto mt-6 max-w-2xl text-base sm:text-lg leading-relaxed text-slate-300">
-            Whether you are registering students for the 5th Edition STEM Kids Championship for the 5th Edition exam (fee ₦4,000), bringing laptops to your school, or partnering with us — there is a place for you at Prime STEM Nigeria.
+            The 2026 STEM Kids Championship results are published — congratulations to all successful candidates, schools, parents, and teachers! Prepare for the Continental Final Round on February 12–13, 2027, on our AI-proctored CBT portal. Whether you are joining upcoming championships, bringing laptops to your school, or partnering with us — there is a place for you at Prime STEM Nigeria.
           </p>
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
-            <ButtonLink href="/register" variant="gradient" size="lg">
-              Register for the Exam (₦4k) <ArrowRight className="h-4 w-4" />
+            <ButtonLink href="/news/2026-stem-kids-championship-results-published" variant="gradient" size="lg">
+              View 2026 Results <ArrowRight className="h-4 w-4" />
             </ButtonLink>
             <ButtonLink href="/contact" variant="white" size="lg">
               <Handshake className="h-5 w-5" /> Partner or Sponsor

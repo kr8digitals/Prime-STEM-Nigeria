@@ -140,10 +140,10 @@ export default function Header() {
               Exam Portal
             </Link>
             <Link
-              href="/register"
+              href="/news/2026-stem-kids-championship-results-published"
               className="hidden rounded-full bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-blue-700/35 sm:inline-flex"
             >
-              Register Now ({content.earlyBirdOffer?.feePerCandidate || "₦4k"})
+              2026 Results Out
             </Link>
             <button
               className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 text-[#172554] transition hover:bg-slate-50 xl:hidden"
@@ -212,11 +212,11 @@ export default function Header() {
                   Online Examination Portal
                 </Link>
                 <Link
-                  href="/register"
+                  href="/news/2026-stem-kids-championship-results-published"
                   onClick={() => setOpen(false)}
                   className="block rounded-full bg-gradient-to-r from-cyan-500 via-blue-600 to-purple-600 px-6 py-3.5 text-center text-sm font-bold text-white shadow-lg shadow-blue-600/25"
                 >
-                  Register Now ({content.earlyBirdOffer?.feePerCandidate || "₦4k"})
+                  2026 Results Out — Continental Final Feb 2027
                 </Link>
                 <a
                   href="https://selar.com/k484f98wdl"

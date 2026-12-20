@@ -73,33 +73,39 @@ export default function RegisterPage() {
             Register for Prime STEM <GradientText>Championships &amp; Camps</GradientText>
           </>
         }
-        description="Register candidates for the 5th Edition STEM Kids Championship, African Organic Chemistry Tournament, ANSC, or International STEMx Boot Camp."
+        description="Register candidates for upcoming Prime STEM Nigeria programmes — ANSC, SCI-SPELL, International STEMx Boot Camp and more. The 2026 STEM Kids Championship results are published; the Continental Final Round holds Feb 12–13, 2027."
         image={IMAGES.hero}
       />
 
-      {/* Exam announcement callout banner */}
+      {/* Results announcement callout banner */}
       {offer?.active && (
         <section className="bg-gradient-to-r from-[#0B132B] via-[#1E3A8A] to-[#4C1D95] text-white py-8 border-b border-cyan-400/30">
           <Container>
             <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
               <div className="flex items-center gap-4">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-slate-950 font-black text-xl shadow-lg">
-                  {offer.feePerCandidate || "₦4k"}
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-slate-950 font-black text-sm shadow-lg text-center leading-tight px-1">
+                  Feb 12–13
                 </span>
                 <div>
                   <span className="inline-block rounded-full bg-amber-400/20 px-3 py-0.5 text-xs font-bold uppercase tracking-wider text-amber-300 ring-1 ring-amber-400/30 mb-1">
-                    Exams Begin Tomorrow — Physical Nov 14 Only
+                    2026 Results Published — Continental Final Feb 12–13, 2027
                   </span>
                   <h3 className="text-xl font-black text-white">
                     {offer.title}
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-200">
-                    Physical exam holds <strong>November 14 only</strong> · online exam runs <strong>November 14–28, 2026</strong> · fee: <strong>{offer.feePerCandidate} per candidate</strong>.
+                    Results published for Nigerian Candidates · Continental Final on the <strong>AI-proctored CBT portal</strong> · Missing result? Contact admin via <strong>WhatsApp only</strong>. Full Continental Final instructions will be announced later.
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <a
+                  href="/news/2026-stem-kids-championship-results-published"
+                  className="rounded-full bg-white px-5 py-2.5 text-xs font-bold text-[#172554] hover:bg-blue-50 transition flex items-center gap-2"
+                >
+                  View Results Announcement
+                </a>
                 {offer.masterGuide?.url && (
                   <a
                     href={offer.masterGuide.url}
@@ -176,10 +182,11 @@ export default function RegisterPage() {
 
                 <div className="mt-5 rounded-xl bg-white/5 p-3 text-[0.75rem] text-slate-300 border border-white/10">
                   <p className="font-bold text-white mb-1">Payment Instructions:</p>
-                  <p>1. Pay the exam fee ({offer?.feePerCandidate || "₦4,000"}/candidate).</p>
+                  <p>1. Pay the fee for your selected upcoming programme as instructed by our coordinator.</p>
                   <p>2. Send proof of transfer and list of candidates to:</p>
                   <p className="text-cyan-300 mt-1 font-mono">{org?.email || "primestemnigeria@gmail.com"}</p>
                   <p className="text-slate-300">or WhatsApp: <strong className="text-white">{org?.phone || "+234 813 825 8491"}</strong></p>
+                  <p className="mt-2 text-slate-400">Note: 2026 SKC registration is closed — results are published. Continental Final (Feb 12–13, 2027) instructions will be announced later.</p>
                 </div>
               </div>
 

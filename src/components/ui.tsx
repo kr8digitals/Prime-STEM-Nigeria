@@ -397,13 +397,6 @@ export function MarqueeTicker({
 // -------------------------------------------------------------
 export function InteractiveFloatingWidget() {
   const [isOpen, setIsOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  const copyBank = () => {
-    navigator.clipboard.writeText("1025357212");
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   return (
     <aside aria-label="Quick Registration and Support" className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 flex flex-col items-end max-w-[calc(100vw-2rem)]">
@@ -431,36 +424,30 @@ export function InteractiveFloatingWidget() {
           <div className="mt-4 space-y-3">
             <div className="rounded-2xl bg-white/5 p-3.5 border border-cyan-400/20">
               <p className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-amber-400" /> 5th STEM Kids Championship
+                <Sparkles className="h-3.5 w-3.5 text-amber-400" /> 2026 STEM Kids Championship
               </p>
               <p className="text-[0.75rem] text-slate-300 mt-1 leading-snug">
-                Exams begin tomorrow: <strong className="text-white">Physical Nov 14 only · Online Nov 14–28</strong> · fee ₦4,000 / candidate.
+                <strong className="text-white">Results published</strong> for Nigerian Candidates! Continental Final: <strong className="text-white">Feb 12–13, 2027</strong> on the AI-proctored CBT portal.
               </p>
-              <div className="mt-2.5 flex items-center justify-between rounded-xl bg-black/40 px-2.5 py-1.5 text-xs font-mono">
-                <span className="text-cyan-300">UBA: 1025357212</span>
-                <button
-                  onClick={copyBank}
-                  className="rounded bg-cyan-500/20 px-2 py-0.5 text-[0.65rem] font-bold text-cyan-200 hover:bg-cyan-500/40"
-                >
-                  {copied ? "Copied!" : "Copy"}
-                </button>
-              </div>
+              <p className="text-[0.75rem] text-slate-300 mt-1 leading-snug">
+                Missing result? Contact the admin team via <strong className="text-white">WhatsApp only</strong>.
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <a
-                href="https://wa.me/2348138258491?text=Hello%20Prime%20STEM%20Nigeria,%20I%20would%20like%20to%20inquire%20about%20competition%20registration"
+                href="https://wa.me/2348138258491?text=Hello%20Prime%20STEM%20Nigeria%2C%20my%20result%20is%20missing%20from%20the%202026%20STEM%20Kids%20Championship.%20Please%20assist."
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500 transition shadow"
               >
-                Chat WhatsApp
+                WhatsApp Admin
               </a>
               <a
-                href="/register"
+                href="/news/2026-stem-kids-championship-results-published"
                 className="flex items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-600 px-3 py-2 text-xs font-bold text-white hover:brightness-110 transition shadow"
               >
-                Register Candidates
+                View Results
               </a>
             </div>
           </div>
@@ -477,7 +464,7 @@ export function InteractiveFloatingWidget() {
           <span className="relative inline-flex rounded-full h-3 w-3 bg-amber-300"></span>
         </span>
         <span className="text-xs font-extrabold pr-1 hidden sm:inline">
-          {isOpen ? "Close Help" : "Exam Tomorrow / WhatsApp"}
+          {isOpen ? "Close Help" : "Results / WhatsApp"}
         </span>
         <Sparkles className="h-4 w-4 text-amber-300 group-hover:rotate-12 transition-transform" />
       </button>

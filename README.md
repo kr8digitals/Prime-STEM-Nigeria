@@ -23,7 +23,7 @@ This web application provides a public platform featuring flagship competitions,
 ### 1. Public Platform
 * **25+ Static & Dynamic Pages:** Comprehensive coverage of programs, services, news, events, partners, gallery, and school engagement.
 * **Flagship Programs:**
-  * **STEM Kids Championship (SKC):** 5th Edition national championship with an active **₦4,000** registration fee — exam begins **Nov 14, 2026** (physical: Nov 14 only; online: Nov 14–28).
+  * **STEM Kids Championship (SKC):** 5th Edition — **2026 results published** for Nigerian Candidates (missing results: contact admin via WhatsApp only). **Continental Final Round: Feb 12–13, 2027** on the AI-proctored CBT portal.
   * **African Organic Chemistry Tournament (AOCT):** Continental chemistry Olympiad.
   * **Annual National Science Championship (ANSC):** Secondary school STEM tournament.
   * **SCI-SPELL:** Science vocabulary and literacy competition.
