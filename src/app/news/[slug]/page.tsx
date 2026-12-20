@@ -81,16 +81,43 @@ export default async function NewsDetailPage({
 
             <Reveal>
               <div className="mt-12 rounded-[2rem] bg-gradient-to-r from-[#172554] via-[#1e3a8a] to-[#6D28D9] p-8 text-center text-white shadow-xl sm:p-10">
-                <h2 className="text-xl font-extrabold">Want to join the next opportunity?</h2>
-                <p className="mt-2 text-sm text-slate-300">
-                  Register for Prime STEM Nigeria programmes and be part of the story.
-                </p>
-                <Link
-                  href="/register"
-                  className="mt-5 inline-flex rounded-full bg-white px-7 py-3 text-sm font-bold text-[#172554] shadow-lg transition hover:-translate-y-0.5 hover:bg-blue-50"
-                >
-                  Register Now
-                </Link>
+                {article.slug === "2026-stem-kids-championship-results-published" ? (
+                  <>
+                    <h2 className="text-xl font-extrabold">Continental Final Round — Feb 12–13, 2027</h2>
+                    <p className="mt-2 text-sm text-slate-300">
+                      Successful candidates: prepare for the Continental Final on the AI-proctored CBT portal. Missing result? Contact the admin team via WhatsApp only.
+                    </p>
+                    <div className="mt-5 flex flex-wrap justify-center gap-3">
+                      <a
+                        href="https://wa.me/2348138258491?text=Hello%20Prime%20STEM%20Nigeria%2C%20my%20result%20is%20missing%20from%20the%202026%20STEM%20Kids%20Championship.%20Please%20assist."
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex rounded-full bg-emerald-600 px-7 py-3 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-emerald-500"
+                      >
+                        WhatsApp Admin — Missing Result
+                      </a>
+                      <Link
+                        href="/exam"
+                        className="inline-flex rounded-full bg-white px-7 py-3 text-sm font-bold text-[#172554] shadow-lg transition hover:-translate-y-0.5 hover:bg-blue-50"
+                      >
+                        CBT Exam Portal
+                      </Link>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h2 className="text-xl font-extrabold">Want to join the next opportunity?</h2>
+                    <p className="mt-2 text-sm text-slate-300">
+                      Register for Prime STEM Nigeria programmes and be part of the story.
+                    </p>
+                    <Link
+                      href="/register"
+                      className="mt-5 inline-flex rounded-full bg-white px-7 py-3 text-sm font-bold text-[#172554] shadow-lg transition hover:-translate-y-0.5 hover:bg-blue-50"
+                    >
+                      Register Now
+                    </Link>
+                  </>
+                )}
               </div>
             </Reveal>
           </div>

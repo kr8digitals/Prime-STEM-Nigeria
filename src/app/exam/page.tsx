@@ -1333,6 +1333,24 @@ export default function OnlineExaminationPortalPage() {
                 </p>
               </div>
 
+              <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-5 text-xs text-amber-100">
+                <h3 className="font-extrabold uppercase tracking-wider text-amber-300 text-xs">
+                  2026 STEM Kids Championship — Results Published
+                </h3>
+                <p className="mt-2 leading-relaxed">
+                  Results have been published for Nigerian Candidates. Candidates and schools whose results are missing should contact the administrative team via <strong className="text-white">WhatsApp only</strong> for assistance and necessary clarification.
+                </p>
+                <p className="mt-2 leading-relaxed">
+                  <strong className="text-white">Continental Final Round: February 12–13, 2027</strong> on this newly built CBT portal with advanced AI proctoring and monitoring. Full instructions on registration, preparation, and participation will be announced later. Congratulations to all successful candidates, participating schools, parents, and teachers!
+                </p>
+                <a
+                  href="/news/2026-stem-kids-championship-results-published"
+                  className="mt-3 inline-flex items-center gap-1.5 font-bold text-cyan-300 hover:text-cyan-200 underline"
+                >
+                  Read the full results announcement →
+                </a>
+              </div>
+
               <div className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-3.5 text-xs text-slate-300">
                 <h3 className="font-extrabold uppercase tracking-wider text-amber-300 text-xs">
                   Before You Enter the Exam Room

@@ -44,19 +44,20 @@ function Hero() {
   const org = content.organization;
 
   const floatingBadges = [
-    { text: offer?.title || "5th Edition SKC Open", icon: Trophy, color: "border-amber-400/40 text-amber-300 bg-amber-500/10" },
-    { text: `${offer?.feePerCandidate || "₦4,000"} Registration Fee`, icon: Sparkles, color: "border-cyan-400/40 text-cyan-300 bg-cyan-500/10" },
+    { text: offer?.title || "2026 SKC Results Published", icon: Trophy, color: "border-amber-400/40 text-amber-300 bg-amber-500/10" },
+    { text: "Continental Final · Feb 12–13, 2027", icon: Sparkles, color: "border-cyan-400/40 text-cyan-300 bg-cyan-500/10" },
     { text: "Over ₦2.7M Awarded", icon: Award, color: "border-emerald-400/40 text-emerald-300 bg-emerald-500/10" },
-    { text: "36 States + FCT Tour", icon: Rocket, color: "border-purple-400/40 text-purple-300 bg-purple-500/10" },
+    { text: "AI-Proctored CBT Portal", icon: Rocket, color: "border-purple-400/40 text-purple-300 bg-purple-500/10" },
   ];
 
   const marqueeItems = [
-    "📢 SKC Exams Begin Tomorrow (Sat Nov 14) — Physical: Nov 14 Only · Online: Nov 14–28",
+    "📢 2026 STEM Kids Championship — Results Published for Nigerian Candidates!",
+    "🏆 Continental Final Round: Feb 12–13, 2027 on the AI-Proctored CBT Portal",
+    "💬 Missing result? Contact the admin team via WhatsApp only",
     "🏆 Over ₦2,700,000 in Cash Prizes & Awards Distributed",
     "🤝 Partnered with UNDP / NJFP & AFRISTEM Africa STEM Education Network",
     "🏫 NTIC Abuja • Bright Sun College Lagos • Preston Int'l Akure • Mayfair Academy",
     "📚 Selar Master Prep Guide (Past Questions 2022-2025)",
-    "🚀 Nationwide 2026/2027 Award Distribution Tour across 36 States + FCT",
     "💡 Practical STEM Guide Handbook for Teachers & Schools",
     `🇳🇬 ${org.cac || "CAC Registered: PRIME STEM INNOVATION AND TECH ACADEMY"}`,
   ];
@@ -86,7 +87,7 @@ function Hero() {
                   {org.cac}
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-amber-300 ring-1 ring-amber-400/30">
-                  <Trophy className="h-3.5 w-3.5" /> 5th Edition SKC Live
+                  <Trophy className="h-3.5 w-3.5" /> 2026 Results Published
                 </span>
               </div>
 
@@ -114,11 +115,11 @@ function Hero() {
 
               {/* Call to action buttons */}
               <div className="mt-9 flex flex-col gap-4 sm:flex-row">
-                <ButtonLink href="/register" variant="gradient" size="lg">
-                  Register Candidate ({offer?.feePerCandidate || "₦4k"}) <ArrowRight className="h-5 w-5" />
+                <ButtonLink href="/news/2026-stem-kids-championship-results-published" variant="gradient" size="lg">
+                  View 2026 Results <ArrowRight className="h-5 w-5" />
                 </ButtonLink>
-                <ButtonLink href="/programs" variant="white" size="lg">
-                  Explore Programs
+                <ButtonLink href="/exam" variant="white" size="lg">
+                  CBT Exam Portal
                 </ButtonLink>
                 {offer?.masterGuide?.url && (
                   <a
@@ -167,8 +168,8 @@ function Hero() {
                     <p className="text-[0.65rem] text-slate-300 uppercase font-bold">Top Prize</p>
                   </div>
                   <div className="rounded-xl bg-white/10 p-2.5">
-                    <p className="text-base font-black text-amber-300">{offer?.feePerCandidate || "₦4,000"}</p>
-                    <p className="text-[0.65rem] text-slate-300 uppercase font-bold">Reg. Fee</p>
+                    <p className="text-base font-black text-amber-300">Feb 12–13</p>
+                    <p className="text-[0.65rem] text-slate-300 uppercase font-bold">Continental Final 2027</p>
                   </div>
                   <div className="rounded-xl bg-white/10 p-2.5">
                     <p className="text-base font-black text-emerald-300">36 + FCT</p>

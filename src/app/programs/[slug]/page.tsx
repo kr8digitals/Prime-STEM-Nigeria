@@ -70,25 +70,25 @@ export default async function ProgramDetailPage({
         image={program.image}
       />
 
-      {/* Exam announcement banner for SKC */}
+      {/* Results announcement banner for SKC */}
       {isSKC && (
         <section className="bg-gradient-to-r from-[#0B132B] via-[#1E3A8A] to-[#4C1D95] text-white py-6 border-b border-cyan-400/30">
           <Container>
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-400 text-slate-950 font-black">
-                  ₦4k
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-400 text-slate-950 font-black text-[0.65rem] text-center leading-tight px-1">
+                  Feb 12–13
                 </span>
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                    5th Edition — Exams Begin Tomorrow (Nov 14)
+                    2026 Results Published — Continental Final Feb 12–13, 2027
                   </p>
                   <p className="text-sm font-semibold text-slate-100">
-                    Physical exam holds <strong>Nov 14 only</strong> · Online exam runs <strong>Nov 14–28</strong> · Fee: <strong>₦4,000</strong> per candidate.
+                    Results published for Nigerian Candidates · Continental Final on the <strong>AI-proctored CBT portal</strong> · Missing result? Contact admin via <strong>WhatsApp only</strong>.
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <a
                   href="https://selar.com/k484f98wdl"
                   target="_blank"
@@ -98,10 +98,10 @@ export default async function ProgramDetailPage({
                   <BookOpen className="h-3.5 w-3.5 text-amber-300" /> Past Questions (Selar) ↗
                 </a>
                 <Link
-                  href="/register?program=skc"
+                  href="/news/2026-stem-kids-championship-results-published"
                   className="rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 px-5 py-2 text-xs font-bold text-slate-950 shadow-md hover:brightness-110 transition"
                 >
-                  Register Candidates
+                  View Results
                 </Link>
               </div>
             </div>
@@ -212,30 +212,60 @@ export default async function ProgramDetailPage({
               <div className="sticky top-28 space-y-6">
                 <div className="rounded-[2.5rem] bg-gradient-to-br from-[#0B132B] to-[#1E3A8A] p-8 text-white shadow-2xl shadow-slate-900/20">
                   <span className="rounded-full bg-cyan-400/20 px-3 py-1 text-xs font-bold uppercase tracking-wider text-cyan-300">
-                    Registration Portal
+                    {isSKC ? "Results & Continental Final" : "Registration Portal"}
                   </span>
-                  <h3 className="mt-3 text-xl font-black">Register for {program.shortName}</h3>
+                  <h3 className="mt-3 text-xl font-black">{isSKC ? "2026 Results Published" : `Register for ${program.shortName}`}</h3>
                   <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                    Register students, school cohorts or individual candidates. Our coordinator will contact you with center allocations and exam guidelines.
+                    {isSKC
+                      ? "Results of the 2026 STEM Kids Championship are published for Nigerian Candidates. The Continental Final Round holds Feb 12–13, 2027, on the AI-proctored CBT portal — full instructions will be announced later. Missing result? Contact admin via WhatsApp only."
+                      : "Register students, school cohorts or individual candidates. Our coordinator will contact you with center allocations and exam guidelines."}
                   </p>
 
-                  {/* Bank Details in Sidebar */}
-                  <div className="mt-5 rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 text-xs">
-                    <p className="font-bold text-amber-300 flex items-center gap-1 mb-1">
-                      <CreditCard className="h-3.5 w-3.5" /> Bank Payment Details
-                    </p>
-                    <p className="text-slate-200">Bank: <strong>{ORGANIZATION.bankDetails.bank}</strong></p>
-                    <p className="text-slate-200">Name: <strong>{ORGANIZATION.bankDetails.accountName}</strong></p>
-                    <p className="text-slate-200">Account: <strong className="font-mono text-cyan-300">{ORGANIZATION.bankDetails.accountNumber}</strong></p>
-                  </div>
+                  {isSKC ? (
+                    <div className="mt-5 rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 text-xs">
+                      <p className="font-bold text-amber-300 mb-1">Continental Final Round</p>
+                      <p className="text-slate-200">Date: <strong>February 12–13, 2027</strong></p>
+                      <p className="text-slate-200">Venue: <strong>Prime STEM Nigeria CBT Portal (Online, AI-Proctored)</strong></p>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Bank Details in Sidebar */}
+                      <div className="mt-5 rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 text-xs">
+                        <p className="font-bold text-amber-300 flex items-center gap-1 mb-1">
+                          <CreditCard className="h-3.5 w-3.5" /> Bank Payment Details
+                        </p>
+                        <p className="text-slate-200">Bank: <strong>{ORGANIZATION.bankDetails.bank}</strong></p>
+                        <p className="text-slate-200">Name: <strong>{ORGANIZATION.bankDetails.accountName}</strong></p>
+                        <p className="text-slate-200">Account: <strong className="font-mono text-cyan-300">{ORGANIZATION.bankDetails.accountNumber}</strong></p>
+                      </div>
+                    </>
+                  )}
 
                   <div className="mt-6 space-y-3">
-                    <ButtonLink href={`/register?program=${program.slug}`} variant="gradient" className="w-full">
-                      Register Now <ArrowRight className="h-4 w-4" />
-                    </ButtonLink>
-                    <ButtonLink href="/contact" variant="white" className="w-full">
-                      Enquire / Contact Team
-                    </ButtonLink>
+                    {isSKC ? (
+                      <>
+                        <ButtonLink href="/news/2026-stem-kids-championship-results-published" variant="gradient" className="w-full">
+                          View Results Announcement <ArrowRight className="h-4 w-4" />
+                        </ButtonLink>
+                        <a
+                          href="https://wa.me/2348138258491?text=Hello%20Prime%20STEM%20Nigeria%2C%20my%20result%20is%20missing%20from%20the%202026%20STEM%20Kids%20Championship.%20Please%20assist."
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-emerald-500"
+                        >
+                          WhatsApp Admin — Missing Result
+                        </a>
+                      </>
+                    ) : (
+                      <>
+                        <ButtonLink href={`/register?program=${program.slug}`} variant="gradient" className="w-full">
+                          Register Now <ArrowRight className="h-4 w-4" />
+                        </ButtonLink>
+                        <ButtonLink href="/contact" variant="white" className="w-full">
+                          Enquire / Contact Team
+                        </ButtonLink>
+                      </>
+                    )}
                   </div>
 
                   <div className="mt-6 border-t border-white/15 pt-5 text-xs text-slate-300 space-y-2">

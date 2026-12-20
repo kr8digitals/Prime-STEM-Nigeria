@@ -67,17 +67,20 @@ export const IMAGES = {
 };
 
 // -------------------------------------------------------------
-// EXAM ANNOUNCEMENT & BANK PAYMENT DETAILS
+// RESULTS ANNOUNCEMENT — 2026 STEM KIDS CHAMPIONSHIP
+// (Repurposed from the former exam/registration banner. The
+//  Nov 2026 exam window has closed and results are published;
+//  the Continental Final Round holds Feb 12–13, 2027.)
 // -------------------------------------------------------------
 export const EARLY_BIRD_OFFER = {
   active: true,
-  title: "5th Edition STEM Kids Championship — Exams Begin Tomorrow!",
-  headline: "Exams Begin Tomorrow — Physical (Nov 14 Only) · Online (Nov 14–28)",
+  title: "2026 STEM Kids Championship — Results Published!",
+  headline: "Results Out for Nigerian Candidates · Continental Final: Feb 12–13, 2027",
   description:
-    "The 5th Edition STEM Kids Championship exams begin tomorrow, Saturday, November 14, 2026. The physical exam holds on November 14 only; online candidates can sit the exam from November 14 to November 28, 2026. Registration fee: ₦4,000 per candidate.",
-  feePerCandidate: "₦4,000",
-  minCandidates: "10 candidates or more",
-  deadlineNote: "Physical candidates must sit the exam tomorrow, Saturday, November 14, 2026. Online candidates can sit the exam from November 14 to November 28, 2026.",
+    "We are excited to announce the publication of the results of the 2026 STEM Kids Championship for Nigerian Candidates! Candidates and schools whose results are missing are advised to contact the administrative team via WhatsApp only for assistance and necessary clarification. The Continental Final Round is scheduled for February 12–13, 2027, on Prime STEM Nigeria's newly built CBT portal with advanced AI proctoring and monitoring for a secure, transparent, and credible examination. Full instructions on registration, preparation, and participation will be announced later. Congratulations to all successful candidates, participating schools, parents, and teachers!",
+  feePerCandidate: "Continental Final Feb 12–13, 2027",
+  minCandidates: "Successful 2026 candidates",
+  deadlineNote: "Missing result? Contact the administrative team via WhatsApp only for assistance and necessary clarification.",
   bankDetails: {
     accountName: "PRIME STEM NIGERIA",
     accountNumber: "1025357212",
@@ -278,9 +281,9 @@ export const PROGRAMS: Program[] = [
     image: IMAGES.hero,
     tagline: "Igniting Passion for STEM in Young Learners (Basic 3–6 & JSS 1–3)",
     description:
-      "This prestigious international competition engages pupils in Basic 3–6 and Junior Secondary School (JSS 1–3) across Mathematics, Basic Science, and Computer Technology. The 5th Edition exam begins Saturday, November 14, 2026 — physical candidates sit the exam on November 14 only; online candidates can sit it any day from November 14 to November 28, 2026.",
+      "This prestigious international competition engages pupils in Basic 3–6 and Junior Secondary School (JSS 1–3) across Mathematics, Basic Science, and Computer Technology. The results of the 2026 STEM Kids Championship have been published for Nigerian Candidates. Successful candidates proceed to the Continental Final Round on February 12–13, 2027, on Prime STEM Nigeria's newly built CBT portal with advanced AI proctoring and monitoring.",
     overview:
-      "The STEM Kids Championship (SKC) is designed to inspire creativity, scientific inquiry, and critical problem-solving from an early age. Thousands of candidates from hundreds of schools across Nigeria and Africa compete in foundational STEM disciplines, culminating in high-profile national recognition and scholarships.",
+      "The STEM Kids Championship (SKC) is designed to inspire creativity, scientific inquiry, and critical problem-solving from an early age. Thousands of candidates from hundreds of schools across Nigeria and Africa compete in foundational STEM disciplines, culminating in high-profile national recognition and scholarships. The 2026 results are now published; candidates and schools whose results are missing should contact the administrative team via WhatsApp only for assistance and necessary clarification.",
     targetAudience: "Basic 3–6 & Junior Secondary School 1–3",
     cashPrizes: "Cash prizes, laptops, gold medals, certificates, and state tour awards",
     objectives: [
@@ -295,17 +298,17 @@ export const PROGRAMS: Program[] = [
       "Private and public schools committed to 21st-century STEM excellence.",
     ],
     features: [
-      { title: "₦4,000 Registration Fee", description: "Registration fee per candidate for the 5th Edition exam.", icon: "sparkles" },
+      { title: "2026 Results Published", description: "Results of the 2026 STEM Kids Championship published for Nigerian Candidates. Missing results: contact admin via WhatsApp only.", icon: "trophy" },
+      { title: "AI-Proctored CBT Portal", description: "Continental Final Round (Feb 12–13, 2027) on the newly built CBT portal with advanced AI proctoring and monitoring.", icon: "shield" },
       { title: "Master Preparatory Guide", description: "4 years of past questions & answers (2022–2025) via Selar.", icon: "book" },
-      { title: "Multi-State Tour Recognition", description: "Winners celebrated during the nationwide Award Tour.", icon: "trophy" },
     ],
-    date: "November 14, 2026 (Physical Exam — one day) | Online: Nov 14–28, 2026 | Tour: Oct 19–30",
-    format: "Physical (Nov 14 only) & Online (Nov 14–28)",
-    location: "All States in Nigeria + Selected African Cities",
+    date: "Results Published Dec 2026 | Continental Final: Feb 12–13, 2027",
+    format: "Online CBT — AI-Proctored (Continental Final)",
+    location: "Prime STEM Nigeria CBT Portal (Online)",
     category: "Competition",
     featured: true,
-    status: "Exam Begins Nov 14 — ₦4,000 Fee",
-    actionUrl: "/register?program=skc",
+    status: "Results Published — Continental Final Feb 12–13, 2027",
+    actionUrl: "/news/2026-stem-kids-championship-results-published",
   },
   {
     slug: "african-organic-chemistry-tournament",
@@ -335,12 +338,12 @@ export const PROGRAMS: Program[] = [
       { title: "Advanced Problem-Solving", description: "Tests organic synthesis, mechanism pathways, and analytical logic.", icon: "brain" },
       { title: "Continental Grand Finals", description: "Nigerian finalists travel to represent the country internationally.", icon: "award" },
     ],
-    date: "November 14, 2026 (Qualifying Exam) | Finals: May 2027",
+    date: "Qualifying Exam Completed Nov 2026 | Finals: May 2027",
     format: "National & Continental",
     location: "Selected Cities across Africa & Virtual",
     category: "Competition",
     featured: true,
-    status: "Exam: Nov 14, 2026",
+    status: "Qualifying Completed — Finals May 2027",
     actionUrl: "/register?program=aoct",
   },
   {
@@ -603,54 +606,22 @@ export type EventItem = {
 export const EVENTS: EventItem[] = [
   {
     sn: 1,
-    term: "First Term",
-    title: "2026 SKC/AOCT/ANSC Award Distribution Tour",
-    date: "October 19th – 30th, 2026",
-    location: "All States in Nigeria + FCT",
-    format: "Physical Statewide Tour",
-    targetAudience: "Participating Schools, Winners & Stakeholders",
-    month: "Oct",
-    day: "19–30",
-    year: "2026",
+    term: "Second Term",
+    title: "2026 STEM Kids Championship — Continental Final Round",
+    date: "February 12–13, 2027",
+    location: "Prime STEM Nigeria CBT Portal (Online)",
+    format: "Online CBT — AI-Proctored",
+    targetAudience: "Successful 2026 SKC Candidates (Nigerian Candidates)",
+    month: "Feb",
+    day: "12–13",
+    year: "2027",
     description:
-      "Prime STEM Nigeria embarks on a nationwide tour across all 36 states and the FCT to celebrate and distribute prizes, cheques, plaques, and medals to championship winners.",
-    cta: "/contact?subject=Award+Tour+Enquiry",
-    badgeTone: "blue",
-  },
-  {
-    sn: 2,
-    term: "First Term",
-    title: "International Science Teachers Hangout",
-    date: "October 31, 2026",
-    location: "Virtual (Zoom / Online)",
-    format: "Virtual Conference",
-    targetAudience: "Science, Math & STEM Teachers across Africa",
-    month: "Oct",
-    day: "31",
-    year: "2026",
-    description:
-      "A continental virtual gathering of science and STEM educators sharing practical teaching strategies, classroom resources, and collaborative pedagogical innovations.",
-    cta: "/register?program=teachers-hangout",
-    badgeTone: "purple",
-  },
-  {
-    sn: 3,
-    term: "First Term",
-    title: "STEM KIDS CHAMPIONSHIP (Int'l Edition) & AOCT Exam",
-    date: "November 14, 2026",
-    location: "Selected Cities across Africa + Nigeria Centres",
-    format: "Physical Examination",
-    targetAudience: "Basic 3–6, JSS 1–3 (SKC) & SSS 1–3 (AOCT)",
-    month: "Nov",
-    day: "14",
-    year: "2026",
-    description:
-      "The official international qualifying examination for the 5th Edition of STEM Kids Championship and the African Organic Chemistry Tournament.",
-    cta: "/register?program=skc-aoct-exam",
+      "The Continental Final Round holds on Prime STEM Nigeria's newly built CBT portal, which features advanced Artificial Intelligence (AI) technology for comprehensive proctoring and monitoring — ensuring a secure, transparent, and credible examination process. Full instructions on registration, preparation, and participation will be announced later.",
+    cta: "/news/2026-stem-kids-championship-results-published",
     badgeTone: "cyan",
   },
   {
-    sn: 4,
+    sn: 2,
     term: "Second Term",
     title: "Science Teachers' Digital Literacy Hangout",
     date: "February 20, 2027",
@@ -666,7 +637,7 @@ export const EVENTS: EventItem[] = [
     badgeTone: "purple",
   },
   {
-    sn: 5,
+    sn: 3,
     term: "Second Term",
     title: "Annual National Science Championship (ANSC)",
     date: "March 20, 2027",
@@ -682,7 +653,7 @@ export const EVENTS: EventItem[] = [
     badgeTone: "blue",
   },
   {
-    sn: 6,
+    sn: 4,
     term: "Third Term",
     title: "SCI-SPELL (Science Spelling Bee) 1.0",
     date: "June 26, 2027",
@@ -698,7 +669,7 @@ export const EVENTS: EventItem[] = [
     badgeTone: "emerald",
   },
   {
-    sn: 7,
+    sn: 5,
     term: "Third Term",
     title: "International STEMx Bootcamp 5.0",
     date: "August 2nd – 28th, 2027",
@@ -1034,6 +1005,26 @@ export type NewsArticle = {
 
 export const NEWS: NewsArticle[] = [
   {
+    slug: "2026-stem-kids-championship-results-published",
+    title: "2026 STEM Kids Championship — Results Published for Nigerian Candidates",
+    excerpt:
+      "We are excited to announce the publication of the results of the 2026 STEM Kids Championship for Nigerian Candidates! The Continental Final Round holds February 12–13, 2027, on Prime STEM Nigeria's newly built CBT portal with advanced AI proctoring.",
+    category: "Results Publication",
+    date: "December 2026",
+    image: IMAGES.hero,
+    featured: true,
+    content: [
+      "Dear Students, Parents, and Teachers,",
+      "We are excited to announce the publication of the results of the 2026 STEM Kids Championship for Nigerian Candidates!",
+      "Candidates and schools whose results are missing are advised to contact the administrative team via WhatsApp only for assistance and necessary clarification.",
+      "CONTINENTAL FINAL ROUND: The Continental Final Round is scheduled to hold on February 12 and 13, 2027, on Prime STEM Nigeria's newly built CBT portal.",
+      "The new portal features advanced Artificial Intelligence (AI) technology for comprehensive proctoring and monitoring, ensuring a secure, transparent, and credible examination process.",
+      "Full instructions on registration, preparation, and participation in the Continental Final Round will be announced later.",
+      "Congratulations to all successful candidates, participating schools, parents, and teachers!",
+      "Thank you for being part of the 2026 STEM Kids Championship. — Prime STEM Nigeria",
+    ],
+  },
+  {
     slug: "stem-kids-championship-5th-edition-early-bird",
     title: "5th Edition STEM Kids Championship — Registration Fee ₦4,000",
     excerpt:
@@ -1041,7 +1032,6 @@ export const NEWS: NewsArticle[] = [
     category: "Championship Announcement",
     date: "September 2026",
     image: IMAGES.hero,
-    featured: true,
     content: [
       "We are excited to announce the official commencement of registration for the 5th Edition of the STEM Kids Championship!",
       "This edition promises to be bigger, more competitive, and more rewarding for participating schools, teachers, and candidates.",
@@ -1059,7 +1049,6 @@ export const NEWS: NewsArticle[] = [
     category: "Championship Announcement",
     date: "November 13, 2026",
     image: IMAGES.hero,
-    featured: true,
     content: [
       "The 5th Edition STEM Kids Championship exams begin tomorrow, Saturday, November 14, 2026.",
       "PHYSICAL EXAM: The physical exam holds on Saturday, November 14, 2026 ONLY. Candidates sitting the physical exam must be present at their centre tomorrow — there will be no physical resit before the online window closes.",

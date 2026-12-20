@@ -110,9 +110,15 @@ export default function ProgramsPage() {
                     </div>
 
                     <div className="mt-8 flex flex-wrap gap-4">
-                      <ButtonLink href={`/register?program=${encodeURIComponent(program.slug)}`} variant="primary">
-                        Register Now <ArrowRight className="h-4 w-4" />
-                      </ButtonLink>
+                      {program.slug === "stem-kids-championship" ? (
+                        <ButtonLink href="/news/2026-stem-kids-championship-results-published" variant="primary">
+                          View 2026 Results <ArrowRight className="h-4 w-4" />
+                        </ButtonLink>
+                      ) : (
+                        <ButtonLink href={`/register?program=${encodeURIComponent(program.slug)}`} variant="primary">
+                          Register Now <ArrowRight className="h-4 w-4" />
+                        </ButtonLink>
+                      )}
                       <ButtonLink href={`/programs/${program.slug}`} variant="outline">
                         View Full Details
                       </ButtonLink>
